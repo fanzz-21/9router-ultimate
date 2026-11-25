@@ -1,0 +1,89 @@
+name: Upstream sync (serenhope/9router)
+
+# Pulls new commits from serenhope/9router into a branch and opens a PR.
+# It NEVER pushes to main. A human merges the PR after reading it, and the PR
+# fails its check when the incoming diff contains lifecycle scripts, SSH-key
+# installs, reverse tunnels, pipe-to-shell downloads or denied hosts
+# (see scripts/check-upstream-diff.mjs).
+
+on:
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+env:
+  UPSTREAM_REPO: https://github.com/serenhope/9router.git
+  UPSTREAM_BRANCH: master
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Configure git
+        run: |
+          git config user.name "upstream-sync[bot]"
+          git config user.email "upstream-sync@users.noreply.github.com"
+
+      - name: Fetch upstream
+        run: |
+          git remote add upstream "$UPSTREAM_REPO" 2>/dev/null || git remote set-url upstream "$UPSTREAM_REPO"
+          git fetch --no-tags upstream "$UPSTREAM_BRANCH"
+
+      - name: Anything new?
+        id: new
+        run: |
+          COUNT=$(git rev-list --count "HEAD..upstream/$UPSTREAM_BRANCH")
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          echo "$COUNT new upstream commit(s)"
+
+      - name: Merge upstream into a sync branch
+        if: steps.new.outputs.count != '0'
+        id: merge
+        run: |
+          BRANCH="upstream-sync/$(date -u +%Y%m%d)"
+          git checkout -B "$BRANCH"
+          if git merge --no-edit "upstream/$UPSTREAM_BRANCH"; then
+            echo "conflicts=false" >> "$GITHUB_OUTPUT"
+          else
+            # Leave conflict markers out of the PR: abort and let a human (or an
+            # agent session) resolve it locally with `git merge upstream/master`.
+            git merge --abort
+            echo "conflicts=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+
+      - name: Supply-chain check on the incoming diff
+        if: steps.new.outputs.count != '0' && steps.merge.outputs.conflicts == 'false'
+        id: guard
+        continue-on-error: true
+        run: node scripts/check-upstream-diff.mjs "origin/${{ github.event.repository.default_branch }}" HEAD
+
+      - name: Open PR
+        if: steps.new.outputs.count != '0' && steps.merge.outputs.conflicts == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BRANCH="${{ steps.merge.outputs.branch }}"
+          git push --force-with-lease origin "$BRANCH"
+          if [ "${{ steps.guard.outcome }}" = "success" ]; then
+            TITLE="Upstream sync: ${{ steps.new.outputs.count }} commit(s) from serenhope/9router"
+            NOTE="Supply-chain check passed. Read the diff before merging."
+          else
+            TITLE="[REVIEW REQUIRED] Upstream sync: ${{ steps.new.outputs.count }} commit(s) from serenhope/9router"
+            NOTE="Supply-chain check FLAGGED this diff (see the 'Supply-chain check' step log). Do not merge until each finding is explained."
+          fi
+          gh pr create --base "${{ github.event.repository.default_branch }}" --head "$BRANCH" \
+            --title "$TITLE" --body "$NOTE"
+
+      - name: Report conflicts
+        if: steps.new.outputs.count != '0' && steps.merge.outputs.conflicts == 'true'
+        run: |
+          echo "::warning::Merging upstream/$UPSTREAM_BRANCH conflicts with local changes. Resolve locally: git fetch upstream && git merge upstream/$UPSTREAM_BRANCH"
