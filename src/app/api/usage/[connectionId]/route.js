@@ -4,6 +4,7 @@ import "open-sse/index.js";
 import { getProviderConnectionById, updateProviderConnection } from "@/lib/localDb";
 import { getProviderNodeById } from "@/models";
 import { getUsageForProvider } from "open-sse/services/usage.js";
+import { withKiroClientVersion } from "@/lib/kiro/clientVersion";
 import { isCustomQuotaProvider } from "open-sse/services/usage/customCredits.js";
 import { isUnrecoverableRefreshError } from "open-sse/services/tokenRefresh.js";
 
@@ -194,6 +195,13 @@ export async function GET(request, { params }) {
           error: `Credential refresh failed: ${refreshError.message}`
         }, { status: 401 });
       }
+    }
+
+    // Stamp the runtime Kiro client-version override onto the connection so the
+    // quota call clears Kiro's version gate without a redeploy (no-op for other
+    // providers / when no override is set).
+    if (connection.provider === "kiro") {
+      connection = { ...connection, providerSpecificData: await withKiroClientVersion(connection.providerSpecificData) };
     }
 
     // Fetch usage from provider API

@@ -1,4 +1,6 @@
 import { KIRO_CONFIG, assertValidAwsRegion } from "../constants/oauth.js";
+import { buildKiroIdentityHeaders } from "open-sse/shared/kiroIdentity.js";
+import { getConfiguredKiroClientVersion } from "@/lib/kiro/clientVersion";
 
 /**
  * Kiro OAuth Service
@@ -300,14 +302,20 @@ export class KiroService {
     assertValidAwsRegion(region);
     const params = new URLSearchParams({ origin: "AI_EDITOR" });
     const endpoint = `https://q.${region}.amazonaws.com/ListAvailableModels?${params}`;
+    // Kiro's client-version gate also guards API-key validation. Send the
+    // current Kiro IDE identity (see open-sse/shared/kiroIdentity.js), keyed
+    // off the API key. Honor the runtime client-version override so a user can
+    // bump the version without a redeploy; falls back to KIRO_VERSION.
+    const version = await getConfiguredKiroClientVersion();
+    const identity = buildKiroIdentityHeaders({ accessToken: apiKey }, version || undefined);
     const response = await fetch(endpoint, {
       method: "GET",
       headers: {
         "Authorization": `Bearer ${apiKey}`,
         "TokenType": "API_KEY",
         "Accept": "application/json",
-        "User-Agent": "AWS-SDK-JS/3.0.0 kiro-ide/1.0.0",
-        "X-Amz-User-Agent": "aws-sdk-js/3.0.0 kiro-ide/1.0.0",
+        "User-Agent": identity["User-Agent"],
+        "X-Amz-User-Agent": identity["x-amz-user-agent"],
       },
     });
 
