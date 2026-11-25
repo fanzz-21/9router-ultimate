@@ -5,6 +5,8 @@ import PropTypes from "prop-types";
 import ChangelogModal from "./ChangelogModal";
 import { ConfirmModal } from "./Modal";
 import { useSessionStore } from "@/store/sessionStore";
+import useThemeStore from "@/store/themeStore";
+import { describeColorMode } from "@/lib/theme/colorMode";
 
 function MenuItem({ icon, label, onClick, trailing, danger }) {
   return (
@@ -43,6 +45,9 @@ export default function HeaderMenu({ onLogout }) {
   const [shutdownOpen, setShutdownOpen] = useState(false);
   const [isShuttingDown, setIsShuttingDown] = useState(false);
   const menuRef = useRef(null);
+  const colorMode = useThemeStore((state) => state.colorMode);
+  const toggleColorMode = useThemeStore((state) => state.toggleTheme);
+  const colorModeItem = describeColorMode(colorMode);
 
   const handleShutdown = async () => {
     setIsShuttingDown(true);
@@ -82,6 +87,12 @@ export default function HeaderMenu({ onLogout }) {
 
         {isOpen && (
           <div className="absolute right-0 top-full mt-2 w-60 bg-surface border border-border-subtle rounded-xl shadow-[var(--shadow-elev)] z-50 slide-in-top overflow-hidden py-1">
+            <MenuItem
+              icon={colorModeItem.icon}
+              label={colorModeItem.label}
+              trailing={<span className="text-xs text-text-muted">{colorModeItem.hint}</span>}
+              onClick={toggleColorMode}
+            />
             <MenuItem
               icon="history_toggle_off"
               label="Change Log"

@@ -285,11 +285,16 @@ describe("dashboard workspace positioning", () => {
   it("locks the UI to the neobrutalism design system across shared surfaces", () => {
     expect(themeStore).toContain('const THEME_ID = "neobrutalism"');
     expect(themeStore).toContain('root.classList.add(THEME_ID)');
-    expect(themeStore).toContain('root.classList.remove("dark", "glass", "brutalist")');
+    // glass and brutalist stay removed; the dark class now follows the stored colour mode
+    expect(themeStore).toContain('root.classList.remove("glass", "brutalist")');
+    expect(themeStore).toContain('root.classList.toggle("dark", dark)');
     expect(themeRoute).toContain('{ theme: "neobrutalism" }');
     expect(themeRoute).not.toContain('{ theme: "glass" }');
-    expect(layout).toContain("classList.add('neobrutalism')");
-    expect(layout).toContain("classList.remove('dark','glass','brutalist')");
+    // the head script comes from one shared module, so the string lives there
+    expect(layout).toContain("COLOR_MODE_BOOT_SCRIPT");
+    const boot = readFileSync(resolve(root, "src/lib/theme/colorMode.js"), "utf8");
+    expect(boot).toContain('r.classList.add("neobrutalism")');
+    expect(boot).toContain('r.classList.remove("glass","brutalist")');
     expect(globals).toContain("neobrutalism.css");
     expect(neobrutalism).toContain("backdrop-filter: none !important");
     expect(neobrutalism).toContain("border-radius: 3px !important");
