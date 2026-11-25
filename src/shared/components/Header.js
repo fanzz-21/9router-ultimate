@@ -175,6 +175,13 @@ const getPageInfo = (pathname) => {
       icon: "summarize",
       breadcrumbs: [],
     };
+  if (pathname.includes("/prompt-injection"))
+    return {
+      title: "Prompt Injection",
+      description: "Add instructions or a scripted conversation to requests, by everyone, key or model",
+      icon: "edit_note",
+      breadcrumbs: [],
+    };
   if (pathname === "/dashboard")
     return {
       title: "Dashboard",

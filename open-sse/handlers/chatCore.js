@@ -32,6 +32,7 @@ import { dedupeTools } from "../utils/toolDeduper.js";
 import { takeRenamedToolNames } from "../utils/opencodeFingerprint.js";
 import { takeRenamedToolNamesV2 } from "../utils/opencodeV2Fingerprint.js";
 import { injectCaveman } from "../rtk/caveman.js";
+import { injectSystemPrompt, injectChatTurns } from "../rtk/systemInject.js";
 import { injectPonytail } from "../rtk/ponytail.js";
 import { pruneContextMessages, resolvePruningLimit } from "../rtk/contextPruning.js";
 import { checkSemanticCache, saveToSemanticCache, setSemanticCacheTtlMs, setSemanticCacheMaxEntries } from "../rtk/semanticCache.js";
@@ -76,7 +77,7 @@ export function stripContinuityFields(body) {
   return body;
 }
 
-export async function handleChatCore({ body, modelInfo, credentials, log, onCredentialsRefreshed, onRequestSuccess, onDisconnect, clientRawRequest, connectionId, userAgent, apiKey, ccFilterNaming, rtkEnabled, contextPruningEnabled, maxMessagesLimit, semanticCacheEnabled, semanticCacheTtlHours, semanticCacheMaxEntries, contextPruningLevel, headroomEnabled, headroomUrl, headroomCompressUserMessages, headroomTimeoutMs, cavemanEnabled, cavemanLevel, ponytailEnabled, ponytailLevel, pxpipeEnabled, pxpipeMinChars, pxpipeTimeoutMs, pxpipeTransform, onPxpipeEvent, sourceFormatOverride, providerThinking, requestedModel, toolCallFallbackEnabled = true, providerOverrides, modelMultipliers = null, isAntiProbe = false, hideError = false }) {
+export async function handleChatCore({ body, modelInfo, credentials, log, onCredentialsRefreshed, onRequestSuccess, onDisconnect, clientRawRequest, connectionId, userAgent, apiKey, ccFilterNaming, rtkEnabled, contextPruningEnabled, maxMessagesLimit, semanticCacheEnabled, semanticCacheTtlHours, semanticCacheMaxEntries, contextPruningLevel, headroomEnabled, headroomUrl, headroomCompressUserMessages, headroomTimeoutMs, cavemanEnabled, cavemanLevel, ponytailEnabled, ponytailLevel, pxpipeEnabled, pxpipeMinChars, pxpipeTimeoutMs, pxpipeTransform, onPxpipeEvent, sourceFormatOverride, providerThinking, requestedModel, toolCallFallbackEnabled = true, providerOverrides, promptInjection = null, modelMultipliers = null, isAntiProbe = false, hideError = false }) {
   const { provider, model } = modelInfo;
   const requestStartTime = Date.now();
   // Stable per-session color so all lines of one CLI conversation share a tag
@@ -398,6 +399,18 @@ export async function handleChatCore({ body, modelInfo, credentials, log, onCred
     const rtkSaved = measureRtkSavings(rtkStats);
     if (rtkSaved > 0) recordTokenSavings(getAdapter(), { provider, model, rtk: rtkSaved });
     xf.push(`RTK:${rtkStats.hits.length}`);
+  }
+
+  // Prompt Injection: resolved by the caller (global -> API key -> model), independent of the
+  // token savers. System prompts go in first, then scripted chat turns as earlier history.
+  // Fail-open: an injection must never break a chat.
+  if (promptInjection && (promptInjection.prepend || promptInjection.append || promptInjection.turns?.length)) {
+    try {
+      if (promptInjection.prepend) injectSystemPrompt(translatedBody, finalFormat, promptInjection.prepend, "prepend");
+      if (promptInjection.append) injectSystemPrompt(translatedBody, finalFormat, promptInjection.append, "append");
+      if (promptInjection.turns?.length) injectChatTurns(translatedBody, finalFormat, promptInjection.turns);
+      xf.push(`INJECT:${(promptInjection.names || []).join("+") || "on"}`);
+    } catch { /* fail-open */ }
   }
 
   // Caveman: inject terse-style system prompt

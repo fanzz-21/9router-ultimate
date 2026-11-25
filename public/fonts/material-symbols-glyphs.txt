@@ -1,5 +1,6 @@
 account_balance_wallet
 account_circle
+add
 add_circle
 add_link
 admin_panel_settings
@@ -48,6 +49,7 @@ data_array
 data_object
 database
 dataset
+delete
 delete_forever
 delete_sweep
 description
@@ -104,6 +106,7 @@ hourglass_top
 hub
 image
 image_search
+info
 input
 integration_instructions
 key
@@ -178,6 +181,7 @@ rocket_launch
 route
 router
 rule
+save
 save_as
 schema
 search
