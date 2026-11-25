@@ -161,9 +161,11 @@ const PAGE_PERMISSION_RULES = [
   { prefix: "/dashboard/basic-chat", permissions: [] },
   { prefix: "/dashboard/profile", permissions: [] },
   { prefix: "/dashboard/experiments", permissions: [] },
-  // The dashboard index renders the endpoint page, so it follows the same permission.
-  // Exact, so a page added later stays admin-only until it is named above.
-  { prefix: "/dashboard", permissions: ["manageApiKeys"], exact: true },
+  // The dashboard index is the overview: it shows server specs, key names and
+  // provider counts, so it is administrator-only. A key session lands on the first
+  // page it is allowed to open (see firstAllowedPage). The empty list closes it to
+  // restricted sessions. Exact, so a page added later stays admin-only until named above.
+  { prefix: "/dashboard", permissions: [], exact: true },
 ];
 
 // null means no rule matched, which canOpenPage reads as admin only. [] is also

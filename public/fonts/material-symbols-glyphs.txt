@@ -20,12 +20,13 @@ auto_fix_high
 auto_stories
 autorenew
 biotech
+bolt
 bookmark
 build_circle
 calendar_clock
 cancel
-category
 chat
+check
 check_box
 check_box_outline_blank
 close_small
@@ -40,6 +41,7 @@ compare
 compare_arrows
 compress
 computer
+dashboard
 data_array
 data_object
 database
@@ -110,10 +112,12 @@ keyboard_double_arrow_up
 lan
 language
 launch
+layers
 library_add_check
 library_books
 link
 link_2
+local_fire_department
 lock
 lock_open_right
 lock_person
@@ -121,6 +125,7 @@ login
 manage_accounts
 manage_search
 medical_information
+memory
 menu_open
 merge_type
 model_training
@@ -160,6 +165,7 @@ queue_music
 rate_review
 receipt
 redeem
+refresh
 remove
 replay
 report
@@ -219,4 +225,3 @@ warning
 warning_amber
 west
 workspace_premium
-youtube_searched_for

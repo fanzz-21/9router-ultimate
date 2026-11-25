@@ -1,0 +1,74 @@
+// Runs the REAL production guard (src/dashboardGuard.js, the module custom-server.js
+// loads) against synthetic requests, so the overview's access rules are proven on the
+// code path that actually protects the app. `next dev` never runs this guard (Next 14
+// has no Node middleware), which is why a dev-server smoke test cannot prove them.
+import { describe, it, expect, beforeAll } from "vitest";
+
+process.env.JWT_SECRET = "overview-guard-test-secret-0123456789abcdef";
+process.env.DATA_DIR = process.env.DATA_DIR || "/tmp/overview-guard-test-data";
+
+let guard;
+let createDashboardAuthToken;
+let FULL_PERMISSIONS;
+
+function makeRequest(pathname, { method = "GET", token = null, host = "router.example.com" } = {}) {
+  const headers = new Map([["host", host]]);
+  return {
+    method,
+    url: `http://${host}${pathname}`,
+    nextUrl: { pathname, searchParams: new URLSearchParams() },
+    headers: { get: (n) => headers.get(String(n).toLowerCase()) ?? null },
+    cookies: { get: (n) => (n === "auth_token" && token ? { name: n, value: token } : undefined) },
+  };
+}
+
+const statusOf = (res) => (res && typeof res.status === "number" ? res.status : null);
+const isPassThrough = (res) => !res || res.headers?.get?.("x-middleware-next") === "1" || statusOf(res) === 200;
+
+describe("overview access, through the production guard", () => {
+  beforeAll(async () => {
+    ({ createDashboardAuthToken } = await import("../../src/lib/auth/dashboardSession.js"));
+    ({ FULL_PERMISSIONS } = await import("../../src/lib/auth/permissionPaths.js"));
+    guard = await import("../../src/dashboardGuard.js");
+  });
+
+  it("anonymous remote request to /api/monitoring is refused", async () => {
+    const res = await guard.proxy(makeRequest("/api/monitoring"));
+    expect(statusOf(res)).toBe(401);
+  });
+
+  it("an administrator session may read /api/monitoring", async () => {
+    const token = await createDashboardAuthToken({ role: "admin" });
+    const res = await guard.proxy(makeRequest("/api/monitoring", { token }));
+    expect(isPassThrough(res)).toBe(true);
+  });
+
+  it("an API key session gets 403 on /api/monitoring even holding every permission", async () => {
+    const token = await createDashboardAuthToken({ role: "apikey", permissions: FULL_PERMISSIONS });
+    const res = await guard.proxy(makeRequest("/api/monitoring", { token }));
+    expect(statusOf(res)).toBe(403);
+  });
+
+  it("an API key session cannot open the overview page and is sent to a page it can use", async () => {
+    const token = await createDashboardAuthToken({ role: "apikey", permissions: { ...FULL_PERMISSIONS } });
+    const res = await guard.proxy(makeRequest("/dashboard", { token }));
+    expect(statusOf(res)).toBeGreaterThanOrEqual(300);
+    expect(statusOf(res)).toBeLessThan(400);
+    expect(res.headers.get("location")).toContain("/dashboard/endpoint");
+  });
+
+  it("an API key session that only manages keys still reaches the endpoint page", async () => {
+    const token = await createDashboardAuthToken({
+      role: "apikey",
+      permissions: { manageApiKeys: true, viewUsage: false },
+    });
+    const res = await guard.proxy(makeRequest("/dashboard/endpoint", { token }));
+    expect(isPassThrough(res)).toBe(true);
+  });
+
+  it("an administrator session may open the overview page", async () => {
+    const token = await createDashboardAuthToken({ role: "admin" });
+    const res = await guard.proxy(makeRequest("/dashboard", { token }));
+    expect(isPassThrough(res)).toBe(true);
+  });
+});

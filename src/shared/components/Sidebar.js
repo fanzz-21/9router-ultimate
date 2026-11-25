@@ -16,6 +16,7 @@ const VISIBLE_MEDIA_KINDS = ["embedding", "image", "imageToText", "tts", "stt", 
 // Combined entry: webSearch + webFetch share one page at /dashboard/media-providers/web
 const COMBINED_WEB_ITEM = { id: "web", label: "Web Search & Fetch", icon: "explore", href: "/dashboard/media-providers/web" };
 const navItems = [
+  { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
   { href: "/dashboard/endpoint", label: "Endpoint & Keys", icon: "network_node" },
   { href: "/dashboard/providers", label: "Provider Connections", icon: "hub" },
   { href: "/dashboard/combos", label: "Model Routes", icon: "merge_type" },
@@ -160,6 +161,7 @@ export default function Sidebar({ onClose, side = "right" }) {
   const filteredNavItems = navItems.filter((item) => {
     if (!sessionReady) return false;
     if (!isApiKeyUser) return true;
+    if (item.href === "/dashboard") return false; // overview is administrator-only
     if (item.href === "/dashboard/endpoint") return permissions.manageApiKeys;
     if (item.href === "/dashboard/providers") return permissions.manageProviders;
     if (item.href === "/dashboard/combos") return permissions.manageModels;
@@ -196,7 +198,7 @@ export default function Sidebar({ onClose, side = "right" }) {
   });
 
   const filteredRoutingItems = filteredNavItems.filter((item) =>
-    ["/dashboard/endpoint", "/dashboard/providers", "/dashboard/combos"].includes(item.href)
+    ["/dashboard", "/dashboard/endpoint", "/dashboard/providers", "/dashboard/combos"].includes(item.href)
   );
   const filteredMonitorItems = [
     ...filteredDebugItems.filter((item) => item.href === "/dashboard/logs"),
@@ -230,9 +232,9 @@ export default function Sidebar({ onClose, side = "right" }) {
   }, [sessionReady, isApiKeyUser]);
 
   const isActive = (href) => {
-    if (href === "/dashboard/endpoint") {
-      return pathname === "/dashboard" || pathname.startsWith("/dashboard/endpoint");
-    }
+    // The overview lives at exactly /dashboard; every other page is a sub-path, so a
+    // prefix match here would light the overview up on every page.
+    if (href === "/dashboard") return pathname === "/dashboard";
     return pathname.startsWith(href);
   };
 

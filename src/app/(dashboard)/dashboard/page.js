@@ -1,11 +1,11 @@
-import { getMachineId } from "@/shared/utils/machine";
-import EndpointPageClient from "./endpoint/EndpointPageClient";
+import OverviewPageClient from "./OverviewPageClient";
 
-export default async function DashboardPage() {
-  const machineId = await getMachineId();
+// The dashboard home is the overview. The endpoint & key settings that used to
+// render here now live at /dashboard/endpoint.
+export default function DashboardPage() {
   return (
     <div className="mx-auto w-full max-w-screen-2xl min-w-0 px-0 sm:px-2 lg:px-4">
-      <EndpointPageClient machineId={machineId} />
+      <OverviewPageClient />
     </div>
   );
 }
