@@ -160,7 +160,7 @@ export default function OverviewPageClient() {
       )}
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <Card padding="sm" className="gap-3">
+        <Card padding="sm" className="gap-3 !self-start">
           <div className="flex flex-wrap items-center gap-2">
             <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">memory</span>
             <span className="text-sm font-semibold text-text-main">Server</span>
