@@ -1,0 +1,129 @@
+/*
+ * Dark mode for the neobrutalism system.
+ *
+ * Same palette, same hard outlines and offset shadows, on an ink-coloured canvas. This file only
+ * overrides VALUES: the palette variables (--neo-*) and the tokens built on them, plus the few
+ * literal colours neobrutalism.css hard-codes. It adds no new component rules, so a rule added to
+ * neobrutalism.css later is themed for free as long as it uses the tokens.
+ *
+ * The one thing a plain palette swap cannot express is that --neo-ink plays two roles in
+ * neobrutalism.css:
+ *   1. outlines, shadows and text on a SURFACE   -> must flip to a light colour in dark mode
+ *   2. text on a bright ACCENT block (lime h1, coral active item, sun table head, selection)
+ *                                                -> must stay dark in both modes
+ * Role 2 is split out as --neo-on-accent, set below. See the "text on accent" rules.
+ */
+html.neobrutalism.dark {
+  color-scheme: dark;
+
+  /* flipped: ink becomes the light line/text colour, paper and white become the dark surfaces */
+  --neo-ink: #f3ecdc;
+  --neo-paper: #14130f;
+  --neo-paper-deep: #1c1a15;
+  --neo-white: #23211b;
+
+  /* accents keep their identity but lose a little brightness so they sit on a dark canvas */
+  --neo-coral: #ff7657;
+  --neo-lime: #b5dc58;
+  --neo-lilac: #a99bf0;
+  --neo-cyan: #6cc4d4;
+  --neo-sun: #f0c24e;
+  --neo-rose: #f09c92;
+
+  /* text that sits on an accent block stays dark in both modes */
+  --neo-on-accent: #191817;
+
+  --color-surface-2: #2c2a22;
+  --color-surface-3: #1f302f;
+  --color-sidebar: #1b1913;
+  --color-border-subtle: #6f6759;
+  --color-text-muted: #c9c1b0;
+  --color-text-subtle: #a39b8a;
+
+  --color-primary: #ff7657;
+  --color-primary-hover: #ff9177;
+  --color-danger: #ff7a85;
+  --color-success: #b5dc58;
+  --color-warning: #f0c24e;
+  --color-info: #6cc4d4;
+
+  --color-bg-hover: color-mix(in srgb, var(--neo-sun) 22%, var(--neo-white));
+  --color-scrim: rgba(0, 0, 0, 0.72);
+
+  --state-hover: color-mix(in srgb, var(--neo-sun) 20%, var(--neo-white));
+  --state-press: color-mix(in srgb, var(--neo-coral) 24%, var(--neo-white));
+  --shadow-focus: 0 0 0 3px var(--neo-cyan);
+}
+
+/* ---- literal colours hard-coded in neobrutalism.css ---------------------------------------- */
+
+html.neobrutalism.dark body,
+html.neobrutalism.dark .dot-grid-bg {
+  background-image: radial-gradient(circle, rgba(243, 236, 220, 0.09) 0.8px, transparent 1px) !important;
+}
+
+/* semantic tints: pastel-on-dark-ink becomes deep-tint-on-light-text */
+html.neobrutalism.dark [class*="bg-primary/"],
+html.neobrutalism.dark [class*="bg-brand-500/"] { background-color: #4a3a14 !important; }
+html.neobrutalism.dark [class*="bg-success/"],
+html.neobrutalism.dark [class*="bg-green-"] { background-color: #2a3a14 !important; }
+html.neobrutalism.dark [class*="bg-danger/"],
+html.neobrutalism.dark [class*="bg-red-"] { background-color: #4a1d22 !important; }
+html.neobrutalism.dark [class*="bg-info/"],
+html.neobrutalism.dark [class*="bg-blue-"],
+html.neobrutalism.dark [class*="bg-cyan-"] { background-color: #16393f !important; }
+
+html.neobrutalism.dark [class*="text-danger"],
+html.neobrutalism.dark [class*="text-red-"] { color: #ff9aa2 !important; }
+html.neobrutalism.dark [class*="text-success"],
+html.neobrutalism.dark [class*="text-green-"] { color: #c4e77a !important; }
+html.neobrutalism.dark [class*="text-info"],
+html.neobrutalism.dark [class*="text-blue-"],
+html.neobrutalism.dark [class*="text-cyan-"] { color: #8fd9e8 !important; }
+html.neobrutalism.dark [class*="text-yellow-"],
+html.neobrutalism.dark [class*="text-amber-"] { color: #f6d27a !important; }
+
+html.neobrutalism.dark textarea::placeholder { color: #a39b8a !important; }
+html.neobrutalism.dark thead th { background: var(--neo-sun) !important; color: var(--neo-on-accent) !important; box-shadow: 2px 2px 0 var(--neo-ink) !important; }
+html.neobrutalism.dark tbody tr:hover td { background: #34301f !important; }
+
+/* ---- text on an accent block stays dark (role 2 of --neo-ink) ------------------------------ */
+
+html.neobrutalism.dark main h1,
+html.neobrutalism.dark .neo-sidebar [aria-current="page"],
+html.neobrutalism.dark .neo-sidebar [aria-current="page"] .material-symbols-outlined,
+html.neobrutalism.dark .neo-sidebar nav button:hover,
+html.neobrutalism.dark ::selection {
+  color: var(--neo-on-accent) !important;
+}
+html.neobrutalism.dark [class*="bg-gradient-"],
+html.neobrutalism.dark [class*="from-green-"],
+html.neobrutalism.dark [class*="from-lime-"],
+html.neobrutalism.dark [class*="from-yellow-"],
+html.neobrutalism.dark [class*="from-amber-"],
+html.neobrutalism.dark [class*="from-blue-"],
+html.neobrutalism.dark [class*="from-cyan-"],
+html.neobrutalism.dark [class*="from-pink-"],
+html.neobrutalism.dark [class*="from-rose-"] {
+  color: var(--neo-on-accent);
+}
+
+/* ---- semantic tint overrides must not hijack accent blocks ---------------------------------- */
+/* The tint rules above match by class substring (e.g. bg-primary/10), the same trick the light
+   theme uses. The active and hovered sidebar items also carry such classes, and this file loads
+   after neobrutalism.css, so the tint would win. Restating the accent blocks with a more specific
+   selector keeps them identical to light mode: coral/sun block, dark text, light outline. */
+html.neobrutalism.dark .neo-sidebar nav a[aria-current="page"],
+html.neobrutalism.dark .neo-sidebar nav [aria-current="page"] {
+  background: var(--neo-coral) !important;
+  color: var(--neo-on-accent) !important;
+}
+html.neobrutalism.dark .neo-sidebar nav a:not([aria-current="page"]):hover,
+html.neobrutalism.dark .neo-sidebar nav button:hover {
+  background: var(--neo-sun) !important;
+  color: var(--neo-on-accent) !important;
+}
+html.neobrutalism.dark .neo-sidebar nav a:not([aria-current="page"]):hover .material-symbols-outlined,
+html.neobrutalism.dark .neo-sidebar nav button:hover .material-symbols-outlined {
+  color: var(--neo-on-accent) !important;
+}

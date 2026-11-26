@@ -1,7 +1,8 @@
 /**
- * The entire UI is locked to the neobrutalism design system.
- * The light paper palette and neobrutalist geometry marker are applied before
- * paint and remain active after hydration; prior dark/glass markers are removed.
+ * The entire UI is locked to ONE palette: the neobrutalism design system.
+ * Only the colour mode varies (light / dark / follow the system) and it is a per-browser
+ * preference; the legacy "glass" and "brutalist" markers are always removed and the palette
+ * can never be switched to anything else.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -20,7 +21,8 @@ function stubDom() {
   };
   const mem = {};
   vi.stubGlobal("window", globalThis);
-  vi.stubGlobal("document", { documentElement: { classList } });
+  // a real <html> element always has a style object; applyTheme sets style.colorScheme on it
+  vi.stubGlobal("document", { documentElement: { classList, style: {} } });
   vi.stubGlobal("localStorage", {
     getItem: (k) => (k in mem ? mem[k] : null),
     setItem: (k, v) => { mem[k] = String(v); },
@@ -46,13 +48,26 @@ describe("theme mode contract", () => {
     expect(globalThis.__THEME_IDS__).toEqual(["neobrutalism"]);
   });
 
-  it("applies neobrutalism and removes the former dark/glass markers", () => {
-    classes.add("dark", "glass", "brutalist");
+  it("applies neobrutalism and removes the legacy glass/brutalist markers", () => {
+    classes.add("glass");
+    classes.add("brutalist");
     globalThis.__applyTheme__();
     expect(classes.has("neobrutalism")).toBe(true);
-    expect(classes.has("dark")).toBe(false);
     expect(classes.has("brutalist")).toBe(false);
     expect(classes.has("glass")).toBe(false);
+  });
+
+  it("renders light by default and dark only when the resolved mode says so", () => {
+    classes.add("dark");
+    globalThis.__applyTheme__();
+    expect(classes.has("dark")).toBe(false);
+    globalThis.__applyTheme__("neobrutalism", "dark");
+    expect(classes.has("dark")).toBe(true);
+    expect(classes.has("neobrutalism")).toBe(true);
+    expect(document.documentElement.style.colorScheme).toBe("dark");
+    globalThis.__applyTheme__("neobrutalism", "light");
+    expect(classes.has("dark")).toBe(false);
+    expect(document.documentElement.style.colorScheme).toBe("light");
   });
 
   it("locks theme strictly to neobrutalism on setTheme", async () => {
@@ -63,31 +78,62 @@ describe("theme mode contract", () => {
     expect(classes.has("neobrutalism")).toBe(true);
     expect(classes.has("glass")).toBe(false);
 
-    await setTheme("light");
+    await setTheme("glass");
     expect(store.getState().theme).toBe("neobrutalism");
     expect(classes.has("neobrutalism")).toBe(true);
     expect(classes.has("glass")).toBe(false);
   });
 
-  it("toggleTheme always returns the locked neobrutalism theme", () => {
-    const { toggleTheme } = store.getState();
-
-    expect(store.getState().theme).toBe("neobrutalism");
-
-    const result = toggleTheme();
-    expect(result).toBe("neobrutalism");
-    expect(store.getState().theme).toBe("neobrutalism");
-    expect(classes.has("neobrutalism")).toBe(true);
-    expect(classes.has("glass")).toBe(false);
-  });
-
-  it("setServerTheme ensures neobrutalism is active", () => {
-    classes.clear();
-    store.getState().setServerTheme("dark");
-
-    expect(store.getState().theme).toBe("neobrutalism");
-    expect(classes.has("neobrutalism")).toBe(true);
+  it("setTheme does not change the colour mode: a palette id is not a mode", async () => {
+    store.getState().setColorMode("light", { persist: false });
+    await store.getState().setTheme("dark");
+    expect(store.getState().colorMode).toBe("light");
     expect(classes.has("dark")).toBe(false);
+  });
+
+  it("toggleTheme cycles the colour mode but never changes the locked palette", () => {
+    const { toggleTheme, setColorMode } = store.getState();
+    setColorMode("light", { persist: false });
+    expect(store.getState().theme).toBe("neobrutalism");
+
+    expect(toggleTheme()).toBe("dark");
+    expect(store.getState().theme).toBe("neobrutalism");
+    expect(classes.has("dark")).toBe(true);
+    expect(classes.has("neobrutalism")).toBe(true);
+
+    expect(toggleTheme()).toBe("system");
+    expect(store.getState().theme).toBe("neobrutalism");
+
+    expect(toggleTheme()).toBe("light");
+    expect(classes.has("dark")).toBe(false);
+    expect(classes.has("neobrutalism")).toBe(true);
     expect(classes.has("glass")).toBe(false);
+  });
+
+  it("persists the chosen colour mode and restores it through setServerTheme", () => {
+    store.getState().setColorMode("dark");
+    expect(localStorage.getItem("9r-color-mode")).toBe("dark");
+
+    classes.clear();
+    store.getState().setServerTheme();
+    expect(store.getState().colorMode).toBe("dark");
+    expect(classes.has("dark")).toBe(true);
+    expect(classes.has("neobrutalism")).toBe(true);
+  });
+
+  it("setServerTheme ensures neobrutalism is active and ignores any server-supplied palette", () => {
+    classes.clear();
+    store.getState().setServerTheme("glass");
+
+    expect(store.getState().theme).toBe("neobrutalism");
+    expect(classes.has("neobrutalism")).toBe(true);
+    expect(classes.has("glass")).toBe(false);
+  });
+
+  it("with nothing stored and a light OS, setServerTheme renders light", () => {
+    classes.clear();
+    store.getState().setServerTheme();
+    expect(classes.has("dark")).toBe(false);
+    expect(store.getState().colorMode).toBe("system");
   });
 });

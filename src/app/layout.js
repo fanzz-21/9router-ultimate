@@ -6,6 +6,7 @@ import "@/lib/network/initOutboundProxy"; // Auto-initialize outbound proxy env
 import "@/shared/services/bootstrap"; // Auto-run initializeApp (watchdog, auto-resume tunnel)
 import { initConsoleLogCapture } from "@/lib/consoleLogBuffer";
 import { RuntimeI18nProvider } from "@/i18n/RuntimeI18nProvider";
+import { COLOR_MODE_BOOT_SCRIPT } from "@/lib/theme/colorMode";
 
 // Hook console immediately at module load time (server-side only, runs once)
 initConsoleLogCapture();
@@ -24,19 +25,21 @@ export const metadata = {
 };
 
 export const viewport = {
-  themeColor: "#f7f1e4",
+  // Browser chrome colour on mobile. Follows the OS; the in-app light/dark choice is applied by
+  // the boot script and cannot change this static metadata.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f1e4" },
+    { media: "(prefers-color-scheme: dark)", color: "#191817" },
+  ],
 };
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Lock the neobrutalist theme before first paint */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `var r=document.documentElement;r.classList.remove('dark','glass','brutalist');r.classList.add('neobrutalism');`,
-          }}
-        />
+        {/* Lock the neobrutalist palette and apply the saved light/dark choice before first paint,
+            so a dark-mode user never sees a flash of the light theme. */}
+        <script dangerouslySetInnerHTML={{ __html: COLOR_MODE_BOOT_SCRIPT }} />
         <script
           dangerouslySetInnerHTML={{
             /* Reveal icon glyphs once the icon font is usable. document.fonts.ready

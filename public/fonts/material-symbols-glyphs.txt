@@ -22,6 +22,7 @@ autorenew
 biotech
 bolt
 bookmark
+brightness_auto
 build_circle
 calendar_clock
 cancel
@@ -41,6 +42,7 @@ compare
 compare_arrows
 compress
 computer
+dark_mode
 dashboard
 data_array
 data_object
@@ -115,6 +117,7 @@ launch
 layers
 library_add_check
 library_books
+light_mode
 link
 link_2
 local_fire_department
