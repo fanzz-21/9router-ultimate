@@ -552,7 +552,7 @@ export default function ChangelogModal({ isOpen, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="changelog-modal-title"
-        className="changelog-dialog relative w-full bg-surface border-2 border-text-main rounded-[3px] shadow-[8px_8px_0_var(--neo-ink)] max-w-3xl flex flex-col max-h-[85vh] overflow-hidden"
+        className="changelog-dialog relative w-full bg-surface border-2 border-text-main rounded-[3px] shadow-[8px_8px_0_var(--neo-shadow)] max-w-3xl flex flex-col max-h-[85vh] overflow-hidden"
       >
         <div className="changelog-header flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4 border-b-2 border-text-main bg-[var(--neo-paper)]">
           <h2 id="changelog-modal-title" className="text-lg sm:text-xl font-extrabold text-text-main">Change Log</h2>
@@ -567,8 +567,8 @@ export default function ChangelogModal({ isOpen, onClose }) {
                     aria-pressed={shown === source.id}
                     className={`changelog-source-button min-h-11 px-3 py-2 border-2 border-text-main rounded-[3px] text-xs font-bold transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700 ${
                       shown === source.id
-                        ? "bg-[#c8ee68] text-[#191817] shadow-[3px_3px_0_var(--neo-ink)]"
-                        : "bg-surface text-text-main shadow-[2px_2px_0_var(--neo-ink)] hover:bg-[#ffd45c]"
+                        ? "bg-[color:var(--neo-lime)] text-[color:var(--neo-on-accent)] shadow-[3px_3px_0_var(--neo-shadow)]"
+                        : "bg-surface text-text-main shadow-[2px_2px_0_var(--neo-shadow)] hover:bg-[color:var(--neo-sun)]"
                     }`}
                   >
                     {source.label}
@@ -580,7 +580,7 @@ export default function ChangelogModal({ isOpen, onClose }) {
               type="button"
               onClick={onClose}
               aria-label="Close changelog"
-              className="changelog-close size-11 inline-flex shrink-0 items-center justify-center border-2 border-text-main rounded-[3px] bg-[#ff7657] text-[#191817] shadow-[3px_3px_0_var(--neo-ink)] cursor-pointer hover:bg-[#ffd45c] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
+              className="changelog-close size-11 inline-flex shrink-0 items-center justify-center border-2 border-text-main rounded-[3px] bg-[color:var(--neo-coral)] text-[color:var(--neo-on-accent)] shadow-[3px_3px_0_var(--neo-shadow)] cursor-pointer hover:bg-[color:var(--neo-sun)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
             >
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">cancel</span>
             </button>

@@ -100,7 +100,7 @@ describe("changelog: release cards use date-only titles", () => {
     expect(modal).toContain('role="dialog"');
     expect(modal).toContain('aria-modal="true"');
     expect(modal).toContain('event.key === "Escape"');
-    expect(modal).toContain("shadow-[3px_3px_0_var(--neo-ink)]");
+    expect(modal).toContain("shadow-[3px_3px_0_var(--neo-shadow)]");
   });
 
   it("keeps all language names in the selector readable in English", () => {
@@ -298,7 +298,7 @@ describe("dashboard workspace positioning", () => {
     expect(globals).toContain("neobrutalism.css");
     expect(neobrutalism).toContain("backdrop-filter: none !important");
     expect(neobrutalism).toContain("border-radius: 3px !important");
-    expect(neobrutalism).toContain("5px 5px 0 var(--neo-ink)");
+    expect(neobrutalism).toContain("5px 5px 0 var(--neo-shadow)");
     expect(neobrutalism).toContain(".neo-panel");
     expect(neobrutalism).toContain(".neo-field");
     expect(sidebar).toContain('src="/providers/9router-logo.png"');

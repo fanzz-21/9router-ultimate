@@ -1324,7 +1324,7 @@ const scopedModelPatterns =
   return (
     <div className="flex flex-col gap-6">
       <section className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(17rem,0.75fr)]">
-        <div className="border-2 border-[#191817] bg-[#c6b5ff] p-5 shadow-[5px_5px_0_#191817] sm:p-6">
+        <div className="border-2 border-[color:var(--neo-line)] bg-[color:var(--neo-lilac)] p-5 shadow-[5px_5px_0_var(--neo-shadow)] sm:p-6">
           <p className="font-mono text-[11px] font-black uppercase tracking-[0.16em] text-[#39352f]">Traffic desk / 01</p>
           <h1 className="mt-3 text-2xl font-black tracking-tight text-[#191817] sm:text-3xl">Endpoint &amp; access</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#39352f]">
@@ -1332,12 +1332,12 @@ const scopedModelPatterns =
           </p>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <div className="flex min-h-28 flex-col justify-between border-2 border-[#191817] bg-[#fff1bf] p-4 shadow-[4px_4px_0_#191817]">
-            <span className="font-mono text-[10px] font-black uppercase tracking-[0.14em] text-[#514c43]">Access keys</span>
-            <strong className="text-3xl font-black tabular-nums text-[#191817]">{keys.length}</strong>
-            <span className="text-xs font-bold text-[#514c43]">issued on this instance</span>
+          <div className="flex min-h-28 flex-col justify-between border-2 border-[color:var(--neo-line)] bg-[color:var(--color-surface-2)] p-4 shadow-[4px_4px_0_var(--neo-shadow)]">
+            <span className="font-mono text-[10px] font-black uppercase tracking-[0.14em] text-[color:var(--color-text-muted)]">Access keys</span>
+            <strong className="text-3xl font-black tabular-nums text-[color:var(--neo-ink)]">{keys.length}</strong>
+            <span className="text-xs font-bold text-[color:var(--color-text-muted)]">issued on this instance</span>
           </div>
-          <div className="flex min-h-28 flex-col justify-between border-2 border-[#191817] bg-[#c8ee68] p-4 shadow-[4px_4px_0_#191817]">
+          <div className="flex min-h-28 flex-col justify-between border-2 border-[color:var(--neo-line)] bg-[color:var(--neo-lime)] p-4 shadow-[4px_4px_0_var(--neo-shadow)]">
             <span className="font-mono text-[10px] font-black uppercase tracking-[0.14em] text-[#514c43]">Request gate</span>
             <strong className="text-lg font-black leading-tight text-[#191817]">{requireApiKey ? "KEY REQUIRED" : "OPEN MODE"}</strong>
             <span className="text-xs font-bold text-[#514c43]">{requireApiKey ? "unkeyed requests rejected" : "key checks are optional"}</span>

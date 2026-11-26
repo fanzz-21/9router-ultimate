@@ -46,7 +46,7 @@ export default function Card({
         <div className="mb-4 flex min-h-12 items-center justify-between gap-3 border-b-2 border-text-main pb-3">
           <div className="flex items-center gap-3">
             {icon && (
-              <div className="flex size-9 shrink-0 items-center justify-center border-2 border-text-main bg-surface-2 shadow-[2px_2px_0_var(--neo-ink)]">
+              <div className="flex size-9 shrink-0 items-center justify-center border-2 border-text-main bg-surface-2 shadow-[2px_2px_0_var(--neo-shadow)]">
                 <span className="material-symbols-outlined text-[20px] text-primary">{icon}</span>
               </div>
             )}
