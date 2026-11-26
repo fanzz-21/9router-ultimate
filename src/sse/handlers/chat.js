@@ -13,6 +13,7 @@ import { getSettings } from "@/lib/localDb";
 import { getClientIp } from "@/lib/auth/loginLimiter";
 import { getModelInfo, getComboModels } from "../services/model.js";
 import { handleChatCore } from "open-sse/handlers/chatCore.js";
+import { resolvePromptInjectionPlan } from "@/lib/db/repos/promptInjectionRepo";
 import { DEFAULT_HEADROOM_URL } from "@/lib/headroom/detect";
 import { getTransform as getPxpipeTransform } from "@/lib/pxpipe/loader.js";
 import { appendPxpipeEvent } from "@/lib/pxpipe/events.js";
@@ -390,6 +391,13 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
   const chatSettings = await getSettings();
   const hideErr = Boolean(chatSettings?.hideError);
 
+  // Prompt Injection: resolved ONCE per request, not per fallback attempt. Matches by the model name
+  // the caller asked for and by the resolved provider/model; fail-open (never throws).
+  const promptInjection = await resolvePromptInjectionPlan({
+    rawApiKey: apiKey,
+    modelNames: [requestedModel, modelStr, `${provider}/${effectiveModel}`].filter(Boolean),
+  });
+
   // Try with available accounts (fallback on errors)
   const excludeConnectionIds = new Set();
   let lastError = null;
@@ -488,6 +496,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       toolCallFallbackEnabled: chatSettings.toolCallFallback !== false,
       // Per-provider user overrides (custom headers / connect timeout) from settings
       providerOverrides: (chatSettings.providerOverrides || {})[provider] || null,
+      promptInjection,
       // Detect source format by endpoint + body
       sourceFormatOverride: request?.url ? detectFormatByEndpoint(new URL(request.url).pathname, body) : null,
       onCredentialsRefreshed: async (newCreds) => {

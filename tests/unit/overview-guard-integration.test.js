@@ -71,4 +71,33 @@ describe("overview access, through the production guard", () => {
     const res = await guard.proxy(makeRequest("/dashboard", { token }));
     expect(isPassThrough(res)).toBe(true);
   });
+
+  // ---- Prompt Injection (changes what is sent to the model for other people's requests) ----
+  for (const method of ["GET", "PUT", "DELETE"]) {
+    it(`anonymous ${method} /api/prompt-injection is refused`, async () => {
+      expect(statusOf(await guard.proxy(makeRequest("/api/prompt-injection", { method })))).toBe(401);
+    });
+
+    it(`an API key session gets 403 on ${method} /api/prompt-injection even holding every permission`, async () => {
+      const token = await createDashboardAuthToken({ role: "apikey", permissions: FULL_PERMISSIONS });
+      expect(statusOf(await guard.proxy(makeRequest("/api/prompt-injection", { method, token })))).toBe(403);
+    });
+
+    it(`an administrator session may ${method} /api/prompt-injection`, async () => {
+      const token = await createDashboardAuthToken({ role: "admin" });
+      expect(isPassThrough(await guard.proxy(makeRequest("/api/prompt-injection", { method, token })))).toBe(true);
+    });
+  }
+
+  it("an API key session cannot open the Prompt Injection page", async () => {
+    const token = await createDashboardAuthToken({ role: "apikey", permissions: FULL_PERMISSIONS });
+    const res = await guard.proxy(makeRequest("/dashboard/prompt-injection", { token }));
+    expect(statusOf(res)).toBeGreaterThanOrEqual(300);
+    expect(statusOf(res)).toBeLessThan(400);
+  });
+
+  it("an administrator session may open the Prompt Injection page", async () => {
+    const token = await createDashboardAuthToken({ role: "admin" });
+    expect(isPassThrough(await guard.proxy(makeRequest("/dashboard/prompt-injection", { token })))).toBe(true);
+  });
 });

@@ -31,6 +31,7 @@ const navItems = [
 // Custom features added by this fork - open-ended, new tools land here too.
 const workshopItems = [
   { href: "/dashboard/model-editor", label: "Model Studio", icon: "edit_square" },
+  { href: "/dashboard/prompt-injection", label: "Prompt Injection", icon: "edit_note" },
   { href: "/dashboard/arena", label: "Model Lab", icon: "compare" },
   { href: "/dashboard/auto-harvester", label: "Provider Discovery", icon: "network_check" },
   { href: "/dashboard/cli-tools", label: "CLI Integrations", icon: "code_blocks" },

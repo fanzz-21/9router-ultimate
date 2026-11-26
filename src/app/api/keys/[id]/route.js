@@ -3,6 +3,7 @@ import { deleteApiKey, getApiKeyById, getApiKeys, updateApiKey } from "@/lib/loc
 import { getSessionContext, DEFAULT_PERMISSIONS } from "@/lib/auth/dashboardPermissions";
 import { recordSecurityEvent } from "@/lib/db/repos/securityLogRepo";
 import { parseAllowedModels, matchesAllowedModels } from "@/lib/db/repos/apiKeysRepo";
+import { deleteInjectionsForKey } from "@/lib/db/repos/promptInjectionRepo";
 
 export const dynamic = "force-dynamic";
 
@@ -173,6 +174,14 @@ export async function DELETE(request, { params }) {
     const deleted = await deleteApiKey(id);
     if (!deleted) {
       return NextResponse.json({ error: "Key not found" }, { status: 404 });
+    }
+
+    // A deleted key must not leave its Prompt Injection behind. Best effort: failing here must
+    // not turn a successful delete into an error.
+    try {
+      await deleteInjectionsForKey(id);
+    } catch {
+      // The injection is keyed by a UUID that is never reused, so a stale entry is inert.
     }
 
     try {
