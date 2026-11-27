@@ -1,7 +1,8 @@
 // Prompt Injection storage. One KV scope, three keys:
 //   global   -> injection
 //   byKey    -> { [apiKeyId]: injection }     (id, never the secret key string)
-//   byModel  -> { [modelName]: injection }
+//   byModel  -> { [modelName]: injection }    (older data; new ones are variants)
+//   byVariant-> { [variantName]: injection + { model, sampling } }
 // Stored in the generic kv table, so backups already include it and no migration is needed.
 import { makeKv } from "../helpers/kvStore.js";
 import { getApiKeyById, getApiKeyByKey, getApiKeys } from "./apiKeysRepo.js";
@@ -28,6 +29,7 @@ const kv = makeKv("promptInjections");
 const GLOBAL = "global";
 const BY_KEY = "byKey";
 const BY_MODEL = "byModel";
+const BY_VARIANT = "byVariant";
 const TEMPLATES = "templates";
 
 // A request reads this on every chat call, so keep a very short cache. It is invalidated on every
@@ -39,7 +41,7 @@ const invalidate = () => { cache = null; };
 export async function getPromptInjectionConfig() {
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.value;
   const all = await kv.getAll();
-  const value = cleanConfig({ global: all[GLOBAL], byKey: all[BY_KEY], byModel: all[BY_MODEL] });
+  const value = cleanConfig({ global: all[GLOBAL], byKey: all[BY_KEY], byModel: all[BY_MODEL], byVariant: all[BY_VARIANT] });
   cache = { at: Date.now(), value };
   return value;
 }
@@ -109,7 +111,7 @@ export async function resolvePromptInjectionPlan({ rawApiKey = null, modelNames 
   try {
     const config = await getPromptInjectionConfig();
     if (config === EMPTY_CONFIG) return planInjection([]);
-    const hasAny = config.global || Object.keys(config.byKey).length || Object.keys(config.byModel).length;
+    const hasAny = config.global || Object.keys(config.byKey).length || Object.keys(config.byModel).length || Object.keys(config.byVariant).length;
     if (!hasAny) return planInjection([]);
     let apiKeyId = null;
     if (rawApiKey && Object.keys(config.byKey).length) {
@@ -152,8 +154,11 @@ export async function deletePromptTemplate(name) {
 // ---- export / import ---------------------------------------------------------------------------
 
 export async function exportPromptInjections() {
-  const [config, templates, keys] = await Promise.all([getPromptInjectionConfig(), getPromptTemplates(), getApiKeys()]);
-  return buildExport({ config, templates, keys: keys.map((k) => ({ id: k.id, name: k.name })) });
+  // Variants are written with the model their name really points at (Model Studio is the source of truth).
+  const { listVariants } = await import("./promptVariantRepo.js");
+  const [config, templates, keys, variants] = await Promise.all([getPromptInjectionConfig(), getPromptTemplates(), getApiKeys(), listVariants()]);
+  const byVariant = Object.fromEntries(variants.map(({ routable, ...record }) => [record.name, record]));
+  return buildExport({ config: { ...config, byVariant }, templates, keys: keys.map((k) => ({ id: k.id, name: k.name })) });
 }
 
 async function currentState() {
@@ -169,9 +174,18 @@ export async function importPromptInjections(raw, { onConflict = "skip", apply =
   const parsed = parseImport(raw);
   if (!parsed.ok) return { ok: false, error: parsed.error };
   const state = await currentState();
-  const rows = planImport(parsed.candidates, state, onConflict === "overwrite" ? "overwrite" : "skip");
-  const summary = summarisePlan(rows);
-  if (!apply) return { ok: true, applied: false, summary, plan: publicPlan(rows) };
+  // A variant name must be free of combos, aliases and other Model Studio models; work that out once, up front.
+  const variantProblems = {};
+  const wanted = parsed.candidates.filter((c) => c.scope === "variant" && c.entry && c.target);
+  if (wanted.length) {
+    const { nameProblem } = await import("./promptVariantRepo.js");
+    for (const c of wanted) {
+      const why = await nameProblem(c.target, { variants: state.config.byVariant });
+      if (why) variantProblems[c.target] = why;
+    }
+  }
+  const rows = planImport(parsed.candidates, { ...state, variantProblems }, onConflict === "overwrite" ? "overwrite" : "skip");
+  if (!apply) return { ok: true, applied: false, summary: summarisePlan(rows), plan: publicPlan(rows) };
 
   const now = new Date().toISOString();
   const todo = rows.filter((r) => r.action !== "skip");
@@ -186,12 +200,22 @@ export async function importPromptInjections(raw, { onConflict = "skip", apply =
     else if (r.scope === "model") byModel[r.target] = stamp(r.entry);
     else if (r.scope === "template") templates[r.target] = stamp(r.entry);
   }
+  // Variants go through the same path as saving one by hand, so Model Studio gets its entry too. One that
+  // fails there is reported as skipped rather than leaving a prompt with no name behind it.
+  const variantRows = todo.filter((r) => r.scope === "variant");
+  if (variantRows.length) {
+    const { saveVariant } = await import("./promptVariantRepo.js");
+    for (const r of variantRows) {
+      const saved = await saveVariant({ ...r.entry, name: r.target });
+      if (!saved.ok) { r.action = "skip"; r.reason = saved.error; }
+    }
+  }
   if (global) await kv.set(GLOBAL, global);
   if (todo.some((r) => r.scope === "key")) await kv.set(BY_KEY, byKey);
   if (todo.some((r) => r.scope === "model")) await kv.set(BY_MODEL, byModel);
   if (todo.some((r) => r.scope === "template")) await kv.set(TEMPLATES, templates);
   invalidate();
-  return { ok: true, applied: true, summary, plan: publicPlan(rows) };
+  return { ok: true, applied: true, summary: summarisePlan(rows), plan: publicPlan(rows) };
 }
 
 // ---- stack preview -----------------------------------------------------------------------------
@@ -211,6 +235,8 @@ export async function previewPromptInjectionStack({ model = "", apiKeyId = null 
       target: s.target,
       name: s.name || null,
       mode: s.mode,
+      model: s.model || null,
+      sampling: s.sampling || null,
       position: s.mode === "chat" ? null : s.position,
       chars: s.mode === "chat" ? s.turns.reduce((n, t) => n + t.content.length, 0) : s.content.length,
       turns: s.mode === "chat" ? s.turns.length : 0,
@@ -221,9 +247,28 @@ export async function previewPromptInjectionStack({ model = "", apiKeyId = null 
       turns: plan.turns.length,
     },
     // Disabled injections are skipped by the stack, so say which ones were left out and why.
-    paused: ["global", "key", "model"].flatMap((scope) => {
-      const entry = scope === "global" ? config.global : scope === "key" ? config.byKey?.[apiKeyId] : config.byModel?.[name];
+    paused: ["global", "key", "variant", "model"].flatMap((scope) => {
+      const own = (map, key) => (key && Object.prototype.hasOwnProperty.call(map || {}, key) ? map[key] : null);
+      const entry = scope === "global" ? config.global
+        : scope === "key" ? own(config.byKey, apiKeyId)
+          : scope === "variant" ? own(config.byVariant, name)
+            // A variant picked by name suppresses the model layer, so a paused model entry is not "left out".
+            : own(config.byVariant, name) ? null : own(config.byModel, name);
       return entry && entry.enabled === false ? [{ scope, name: entry.name || null }] : [];
     }),
   };
+}
+
+// ---- variants: raw storage only. Creating, renaming and deleting one also touches Model Studio, which
+// lives in promptVariantRepo.js so that this file stays free of that dependency. -----------------------
+
+/** Replace the whole variant map (already cleaned by the caller). */
+export async function writeVariantMap(map) {
+  if (map && Object.keys(map).length) await kv.set(BY_VARIANT, map);
+  else await kv.remove(BY_VARIANT);
+  invalidate();
+}
+
+export async function readVariantMap() {
+  return { ...((await kv.get(BY_VARIANT, {})) || {}) };
 }

@@ -2,42 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
-import { Badge, Button, Card, Input, Select, SegmentedControl, Toggle } from "@/shared/components";
+import { Button, Card, Select } from "@/shared/components";
 import { useNotificationStore } from "@/store/notificationStore";
+import { InjectionEditor } from "./InjectionEditor";
 import TransferPanel from "./TransferPanel";
 import LibraryPanel from "./LibraryPanel";
 import StackPreview from "./StackPreview";
-
-const MODE_OPTIONS = [
-  { value: "single", label: "System prompt" },
-  { value: "chat", label: "Chat script" },
-];
-const POSITION_OPTIONS = [
-  { value: "append", label: "After the existing system prompt" },
-  { value: "prepend", label: "Before the existing system prompt" },
-];
-const MAX_TURNS = 50;
-
-const blankDraft = () => ({ mode: "single", content: "", turns: [{ role: "user", content: "" }, { role: "assistant", content: "" }], position: "append", enabled: true, name: "" });
-
-function draftFromEntry(entry) {
-  if (!entry) return blankDraft();
-  return {
-    mode: entry.mode === "chat" ? "chat" : "single",
-    content: entry.content || "",
-    turns: entry.turns?.length ? entry.turns.map((t) => ({ ...t })) : blankDraft().turns,
-    position: entry.position === "prepend" ? "prepend" : "append",
-    enabled: entry.enabled !== false,
-    name: entry.name || "",
-  };
-}
-
-/** What gets sent: only the fields of the chosen mode, with blank turns removed. */
-export function payloadFromDraft(draft) {
-  const base = { mode: draft.mode, position: draft.position, enabled: draft.enabled, name: draft.name.trim() || undefined };
-  if (draft.mode === "chat") return { ...base, turns: draft.turns.filter((t) => t.content.trim()) };
-  return { ...base, content: draft.content };
-}
+import VariantPanel from "./VariantPanel";
 
 function describe(entry) {
   if (!entry) return null;
@@ -45,134 +16,6 @@ function describe(entry) {
   const text = entry.content.replace(/\s+/g, " ").trim();
   return text.length > 90 ? `${text.slice(0, 90)}…` : text;
 }
-
-function TurnsEditor({ turns, onChange }) {
-  const setTurn = (i, patch) => onChange(turns.map((t, idx) => (idx === i ? { ...t, ...patch } : t)));
-  return (
-    <div className="flex flex-col gap-2">
-      {turns.map((turn, i) => (
-        <div key={i} className="flex items-start gap-2">
-          <select
-            aria-label={`Turn ${i + 1} speaker`}
-            value={turn.role}
-            onChange={(e) => setTurn(i, { role: e.target.value })}
-            className="w-32 shrink-0 rounded-[var(--r-control)] border-2 border-text-main bg-surface px-2 py-2 text-sm text-text-main"
-          >
-            <option value="user">User</option>
-            <option value="assistant">Assistant</option>
-          </select>
-          <textarea
-            aria-label={`Turn ${i + 1} text`}
-            value={turn.content}
-            onChange={(e) => setTurn(i, { content: e.target.value })}
-            rows={2}
-            placeholder={turn.role === "user" ? "What the user said" : "What the assistant answered"}
-            className="min-w-0 flex-1 rounded-[var(--r-control)] border-2 border-text-main bg-surface px-3 py-2 text-sm text-text-main"
-          />
-          <button
-            type="button"
-            aria-label={`Remove turn ${i + 1}`}
-            onClick={() => onChange(turns.filter((_, idx) => idx !== i))}
-            className="mt-1 shrink-0 text-text-muted hover:text-danger"
-          >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">delete</span>
-          </button>
-        </div>
-      ))}
-      {turns.length < MAX_TURNS && (
-        <Button
-          variant="outline"
-          size="sm"
-          icon="add"
-          onClick={() => onChange([...turns, { role: turns.at(-1)?.role === "user" ? "assistant" : "user", content: "" }])}
-        >
-          Add turn
-        </Button>
-      )}
-    </div>
-  );
-}
-TurnsEditor.propTypes = { turns: PropTypes.array.isRequired, onChange: PropTypes.func.isRequired };
-
-/** One editor for one target. The same component serves global, per key and per model. */
-function InjectionEditor({ entry, saving, onSave, onDelete, targetLabel, templates = [], onSaveTemplate }) {
-  const [draft, setDraft] = useState(() => draftFromEntry(entry));
-  useEffect(() => { setDraft(draftFromEntry(entry)); }, [entry]);
-  const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
-  const empty = draft.mode === "chat" ? !draft.turns.some((t) => t.content.trim()) : !draft.content.trim();
-
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedControl options={MODE_OPTIONS} value={draft.mode} onChange={(mode) => set({ mode })} size="sm" />
-        <Toggle checked={draft.enabled} onChange={(enabled) => set({ enabled })} label={draft.enabled ? "Enabled" : "Paused"} />
-      </div>
-
-      {draft.mode === "single" ? (
-        <>
-          <textarea
-            aria-label={`System prompt for ${targetLabel}`}
-            value={draft.content}
-            onChange={(e) => set({ content: e.target.value })}
-            rows={6}
-            placeholder="Instructions added to the system prompt of every matching request"
-            className="w-full rounded-[var(--r-control)] border-2 border-text-main bg-surface px-3 py-2 text-sm text-text-main"
-          />
-          <Select label="Placement" options={POSITION_OPTIONS} value={draft.position} onChange={(e) => set({ position: e.target.value })} />
-        </>
-      ) : (
-        <>
-          <p className="text-xs text-text-muted">
-            The turns are inserted after the system prompt as earlier conversation, so the model reads them as something that already happened.
-          </p>
-          <TurnsEditor turns={draft.turns} onChange={(turns) => set({ turns })} />
-        </>
-      )}
-
-      <Input label="Name (optional)" value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Friendly persona" />
-
-      {templates.length > 0 && (
-        <Select
-          label="Load from library"
-          options={templates.map((t) => ({ value: t.name, label: t.name }))}
-          placeholder="Choose a saved prompt"
-          value=""
-          onChange={(e) => {
-            const picked = templates.find((t) => t.name === e.target.value);
-            if (picked) setDraft(draftFromEntry({ ...picked, enabled: draft.enabled }));
-          }}
-        />
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button icon="save" loading={saving} disabled={empty} onClick={() => onSave(payloadFromDraft(draft))}>
-          Save
-        </Button>
-        {entry && (
-          <Button variant="danger" icon="delete" disabled={saving} onClick={onDelete}>
-            Remove
-          </Button>
-        )}
-        {onSaveTemplate && (
-          <Button variant="outline" icon="bookmark" disabled={saving || empty || !draft.name.trim()} onClick={() => onSaveTemplate(draft.name.trim(), payloadFromDraft(draft))}>
-            Save to library
-          </Button>
-        )}
-        {empty && <span className="text-xs text-text-muted">Add some text to save.</span>}
-        {!empty && !draft.name.trim() && onSaveTemplate && <span className="text-xs text-text-muted">Give it a name to keep it in the library.</span>}
-      </div>
-    </div>
-  );
-}
-InjectionEditor.propTypes = {
-  entry: PropTypes.object,
-  saving: PropTypes.bool,
-  onSave: PropTypes.func.isRequired,
-  onDelete: PropTypes.func.isRequired,
-  targetLabel: PropTypes.string.isRequired,
-  templates: PropTypes.array,
-  onSaveTemplate: PropTypes.func,
-};
 
 function Section({ icon, title, description, children }) {
   return (
@@ -195,10 +38,13 @@ export default function PromptInjectionClient() {
   const [config, setConfig] = useState(null);
   const [keys, setKeys] = useState([]);
   const [templates, setTemplates] = useState([]);
+  const [variants, setVariants] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [activeProviders, setActiveProviders] = useState([]);
+  const [modelAliases, setModelAliases] = useState({});
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState("");
   const [keyId, setKeyId] = useState("");
-  const [modelName, setModelName] = useState("");
 
   const load = useCallback(async () => {
     setLoadError("");
@@ -210,12 +56,34 @@ export default function PromptInjectionClient() {
       setConfig(data.config);
       setKeys(data.keys || []);
       setTemplates(data.templates || []);
+      setVariants(data.variants || []);
       setKeyId((current) => current || data.keys?.[0]?.id || "");
     } catch {
       setLoadError("Could not load Prompt Injection.");
     }
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  // Usage counts and the model picker's data are secondary: a failure here leaves the page usable.
+  const loadStats = useCallback(async () => {
+    try {
+      const res = await fetch("/api/prompt-injection/stats?days=14", { cache: "no-store" });
+      if (res.ok) setStats(await res.json());
+    } catch { /* counts stay as they were */ }
+  }, []);
+  useEffect(() => { loadStats(); }, [loadStats]);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      fetch("/api/providers", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+      fetch("/api/models/alias", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+    ]).then(([providers, aliases]) => {
+      if (cancelled) return;
+      setActiveProviders(providers.connections || []);
+      setModelAliases(aliases.aliases || {});
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   const save = async (scope, target, payload) => {
     const id = `${scope}:${target || ""}`;
@@ -243,6 +111,41 @@ export default function PromptInjectionClient() {
       if (!res.ok) { notify.error("Could not remove."); return; }
       notify.success("Removed");
       await load();
+    } finally {
+      setSaving("");
+    }
+  };
+
+  const saveVariant = async (payload) => {
+    const savingId = payload.previousName || (variants.some((v) => v.name === payload.name) ? payload.name : "__new");
+    setSaving(`variant:${savingId}`);
+    try {
+      const { name, ...rest } = payload;
+      const res = await fetch("/api/prompt-injection", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope: "variant", target: name, ...rest }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { notify.error(data.error || "Could not save the variant."); return false; }
+      notify.success(`Saved "${name}"`);
+      await Promise.all([load(), loadStats()]);
+      return true;
+    } finally {
+      setSaving("");
+    }
+  };
+
+  const removeVariant = async (variant) => {
+    setSaving(`variant:${variant.name}`);
+    try {
+      const res = await fetch(`/api/prompt-injection?${new URLSearchParams({ scope: "variant", target: variant.name })}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { notify.error("Could not delete the variant."); return false; }
+      notify.success(`Deleted "${variant.name}"`);
+      if (data.keysLeftForReview?.length) notify.warning(`These API keys now have no model left: ${data.keysLeftForReview.join(", ")}. Review them on the Endpoint page.`);
+      await Promise.all([load(), loadStats()]);
+      return true;
     } finally {
       setSaving("");
     }
@@ -278,7 +181,10 @@ export default function PromptInjectionClient() {
 
   const keyOptions = useMemo(() => keys.map((k) => ({ value: k.id, label: config?.byKey?.[k.id] ? `${k.name} (has injection)` : k.name })), [keys, config]);
   const modelNames = useMemo(() => Object.keys(config?.byModel || {}), [config]);
-  const cleanModel = modelName.trim();
+  // Names a client can type as the model, for the preview's suggestions.
+  const callableNames = useMemo(() => [...variants.map((v) => v.name), ...modelNames], [variants, modelNames]);
+  const uses = (scope, target) => stats?.totals?.byTarget?.[`${scope}:${target}`] || 0;
+  const usedText = (n) => (stats ? ` · used ${n.toLocaleString()} time${n === 1 ? "" : "s"} in ${stats.days} days` : "");
 
   if (loadError) return <Card padding="md" className="m-4 text-sm text-danger sm:m-6">{loadError}</Card>;
   if (!config) return <Card padding="md" className="m-4 text-sm text-text-muted sm:m-6">Loading…</Card>;
@@ -290,11 +196,23 @@ export default function PromptInjectionClient() {
           <span className="material-symbols-outlined text-[20px] text-warning" aria-hidden="true">info</span>
           <p className="text-sm leading-6 text-text-muted">
             An injection changes what is sent to the model for <span className="font-semibold text-text-main">every matching request</span>, including requests
-            made by other people with their own keys. A request receives at most three injections, in this order: global, then its API key, then its model.
+            made by other people with their own keys. A request receives at most three injections, in this order: global, then its API key, then the variant it names.
             Only administrators can edit them.
           </p>
         </div>
       </Card>
+
+      <VariantPanel
+        variants={variants}
+        stats={stats}
+        templates={templates}
+        savingName={saving.startsWith("variant:") ? saving.slice("variant:".length) : ""}
+        activeProviders={activeProviders}
+        modelAliases={modelAliases}
+        onSave={saveVariant}
+        onDelete={removeVariant}
+        onSaveTemplate={saveTemplate}
+      />
 
       <Section icon="public" title="Everyone" description="Added to every chat request.">
         <InjectionEditor
@@ -328,40 +246,39 @@ export default function PromptInjectionClient() {
         )}
       </Section>
 
-      <Section icon="smart_toy" title="One model" description="Added when the request names this model, exactly as the client wrote it (for example kr/claude-sonnet-4.5 or a combo name).">
-        <Input label="Model name" value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="provider/model or combo name" />
-        {modelNames.length > 0 && (
-          <div className="flex flex-wrap gap-2" aria-label="Models that have an injection">
-            {modelNames.map((name) => (
-              <button key={name} type="button" onClick={() => setModelName(name)} className="rounded-full">
-                <Badge variant={name === cleanModel ? "primary" : "default"} size="sm">{name}</Badge>
-              </button>
-            ))}
+      {modelNames.length > 0 && (
+        <Card padding="md" className="gap-3">
+          <div className="flex items-start gap-3">
+            <span className="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">history</span>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-text-main">Older model injections</h2>
+              <p className="text-sm text-text-muted">
+                These were attached to a model name exactly as the client writes it, so they also apply to everyone who calls that model. They keep working. New prompts belong in a variant, which leaves the model itself untouched.
+              </p>
+            </div>
           </div>
-        )}
-        {cleanModel ? (
-          <InjectionEditor
-            key={cleanModel}
-            targetLabel={cleanModel}
-            templates={templates}
-            onSaveTemplate={saveTemplate}
-            entry={config.byModel?.[cleanModel]}
-            saving={saving === `model:${cleanModel}`}
-            onSave={(payload) => save("model", cleanModel, payload)}
-            onDelete={() => remove("model", cleanModel)}
-          />
-        ) : (
-          <p className="text-sm text-text-muted">Type a model name, or pick one that already has an injection.</p>
-        )}
-      </Section>
+          <ul className="flex flex-col gap-2">
+            {modelNames.map((name) => (
+              <li key={name} className="flex flex-wrap items-center gap-2 border-2 border-border bg-surface-2 px-3 py-2">
+                <span className="font-mono text-sm font-semibold text-text-main">{name}</span>
+                <span className="min-w-0 flex-1 break-words text-sm text-text-muted">{describe(config.byModel[name])}{config.byModel[name].enabled === false ? " (paused)" : ""}</span>
+                <Button size="sm" variant="outline" icon="delete" disabled={saving === `model:${name}`} aria-label={`Remove the injection on ${name}`} onClick={() => remove("model", name)}>Remove</Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
-      {(config.global || Object.keys(config.byKey || {}).length > 0 || modelNames.length > 0) && (
+      {(config.global || Object.keys(config.byKey || {}).length > 0 || modelNames.length > 0 || variants.length > 0) && (
         <Card padding="md" className="gap-2">
           <h2 className="text-base font-semibold text-text-main">Active injections</h2>
           <ul className="flex flex-col gap-1 text-sm text-text-muted">
-            {config.global && <li><span className="font-semibold text-text-main">Everyone</span> · {describe(config.global)}{config.global.enabled === false ? " (paused)" : ""}</li>}
+            {config.global && <li><span className="font-semibold text-text-main">Everyone</span> · {describe(config.global)}{config.global.enabled === false ? " (paused)" : ""}{usedText(uses("global", "global"))}</li>}
             {Object.entries(config.byKey || {}).map(([id, e]) => (
-              <li key={id}><span className="font-semibold text-text-main">{keys.find((k) => k.id === id)?.name || "Unknown key"}</span> · {describe(e)}{e.enabled === false ? " (paused)" : ""}</li>
+              <li key={id}><span className="font-semibold text-text-main">{keys.find((k) => k.id === id)?.name || "Unknown key"}</span> · {describe(e)}{e.enabled === false ? " (paused)" : ""}{usedText(uses("key", id))}</li>
+            ))}
+            {variants.map((v) => (
+              <li key={`v:${v.name}`}><span className="font-semibold text-text-main">{v.name}</span> serving {v.model} · {describe(v)}{v.enabled === false ? " (paused)" : ""}{usedText(uses("variant", v.name))}</li>
             ))}
             {modelNames.map((name) => (
               <li key={name}><span className="font-semibold text-text-main">{name}</span> · {describe(config.byModel[name])}{config.byModel[name].enabled === false ? " (paused)" : ""}</li>
@@ -370,7 +287,7 @@ export default function PromptInjectionClient() {
         </Card>
       )}
 
-      <StackPreview keys={keys} modelNames={modelNames} />
+      <StackPreview keys={keys} modelNames={callableNames} />
       <LibraryPanel templates={templates} onDelete={removeTemplate} />
       <TransferPanel onImported={load} />
     </div>

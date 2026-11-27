@@ -95,6 +95,7 @@ describe("overview access, through the production guard", () => {
     ["/api/prompt-injection/import", ["POST"]],
     ["/api/prompt-injection/templates", ["GET", "PUT", "DELETE"]],
     ["/api/prompt-injection/preview", ["GET"]],
+    ["/api/prompt-injection/stats", ["GET"]],
   ];
   for (const [path, methods] of subRoutes) {
     for (const method of methods) {
