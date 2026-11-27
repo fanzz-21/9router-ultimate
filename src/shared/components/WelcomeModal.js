@@ -53,20 +53,20 @@ export default function WelcomeModal() {
         showTrafficLights={false}
         size="lg"
         footer={null}
-        className="!border-2 !border-text-main !rounded-[3px] !shadow-[8px_8px_0_var(--neo-ink)]"
+        className="!border-2 !border-text-main !rounded-[3px] !shadow-[8px_8px_0_var(--neo-shadow)]"
       >
-        <section className="border-2 border-text-main bg-[#ffd45c] p-4 shadow-[4px_4px_0_var(--neo-ink)] sm:p-5">
+        <section className="border-2 border-text-main bg-[color:var(--neo-sun)] p-4 shadow-[4px_4px_0_var(--neo-shadow)] sm:p-5">
           <img
             src="/icons/icon-512.svg"
             alt=""
             width={44}
             height={44}
-            className="size-11 border-2 border-text-main bg-[#fffdf8] p-1"
+            className="size-11 border-2 border-text-main bg-[color:var(--neo-white)] p-1"
           />
-          <h2 className="mt-4 max-w-xl text-2xl font-black leading-tight tracking-tight text-text-main sm:text-3xl">
+          <h2 className="mt-4 max-w-xl text-2xl font-black leading-tight tracking-tight text-[color:var(--neo-on-accent)] sm:text-3xl">
             Give each request a route you chose.
           </h2>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-text-main">
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[color:var(--neo-on-accent)]">
             Connect provider access, decide where requests should go, and see what happened from the same dashboard.
           </p>
         </section>

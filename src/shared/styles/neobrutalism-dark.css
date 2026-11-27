@@ -16,44 +16,51 @@
 html.neobrutalism.dark {
   color-scheme: dark;
 
-  /* flipped: ink becomes the light line/text colour, paper and white become the dark surfaces */
-  --neo-ink: #f3ecdc;
-  --neo-paper: #14130f;
-  --neo-paper-deep: #1c1a15;
-  --neo-white: #23211b;
+  /* Surfaces: four clearly separate steps, so canvas, sidebar, card and inset never blur together. */
+  --neo-paper: #100f0d;
+  --neo-paper-deep: #181612;
+  --neo-white: #242119;
+  --color-sidebar: #1a1814;
+  --color-surface-2: #302b21;
+  --color-surface-3: #1e2c2a;
 
-  /* accents keep their identity but lose a little brightness so they sit on a dark canvas */
-  --neo-coral: #ff7657;
-  --neo-lime: #b5dc58;
-  --neo-lilac: #a99bf0;
-  --neo-cyan: #6cc4d4;
-  --neo-sun: #f0c24e;
-  --neo-rose: #f09c92;
+  /* ink played three roles in the light theme. Text stays light; outlines and shadows must not,
+     or every card gets a bright cream frame and a glowing cream shadow. */
+  --neo-ink: #ece5d3;
+  --neo-line: #7d7565;
+  --neo-shadow: #3a352b;
 
-  /* text that sits on an accent block stays dark in both modes */
+  /* Accent blocks: same hues as light mode, pulled down so they sit on a dark canvas without
+     glaring. Text on them stays dark (--neo-on-accent) and clears 7:1 on every one. */
+  --neo-coral: #f0684b;
+  --neo-lime: #a6cc4a;
+  --neo-lilac: #9a8cdc;
+  --neo-cyan: #5db4c4;
+  --neo-sun: #e5b63e;
+  --neo-rose: #e58f85;
   --neo-on-accent: #191817;
 
-  --color-surface-2: #2c2a22;
-  --color-surface-3: #1f302f;
-  --color-sidebar: #1b1913;
-  --color-border-subtle: #6f6759;
-  --color-text-muted: #c9c1b0;
-  --color-text-subtle: #a39b8a;
+  --color-border-subtle: #4a453a;
+  --color-text-muted: #c4bcaa;
+  --color-text-subtle: #9d9585;
 
-  --color-primary: #ff7657;
-  --color-primary-hover: #ff9177;
+  --color-primary: #f0684b;
+  --color-primary-hover: #ff8468;
   --color-danger: #ff7a85;
-  --color-success: #b5dc58;
-  --color-warning: #f0c24e;
-  --color-info: #6cc4d4;
+  --color-success: #a6cc4a;
+  --color-warning: #e5b63e;
+  --color-info: #5db4c4;
 
-  --color-bg-hover: color-mix(in srgb, var(--neo-sun) 22%, var(--neo-white));
+  --color-bg-hover: color-mix(in srgb, var(--neo-sun) 14%, var(--neo-white));
   --color-scrim: rgba(0, 0, 0, 0.72);
 
-  --state-hover: color-mix(in srgb, var(--neo-sun) 20%, var(--neo-white));
-  --state-press: color-mix(in srgb, var(--neo-coral) 24%, var(--neo-white));
+  --state-hover: color-mix(in srgb, var(--neo-sun) 13%, var(--neo-white));
+  --state-press: color-mix(in srgb, var(--neo-coral) 18%, var(--neo-white));
   --shadow-focus: 0 0 0 3px var(--neo-cyan);
 }
+
+/* Components that use Tailwind's border-text-main take the text colour as an outline. */
+html.neobrutalism.dark [class*="border-text-main"] { border-color: var(--neo-line) !important; }
 
 /* ---- literal colours hard-coded in neobrutalism.css ---------------------------------------- */
 
