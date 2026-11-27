@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import { Badge, Button, Card, Input, Select, SegmentedControl, Toggle } from "@/shared/components";
 import { useNotificationStore } from "@/store/notificationStore";
+import TransferPanel from "./TransferPanel";
+import LibraryPanel from "./LibraryPanel";
+import StackPreview from "./StackPreview";
 
 const MODE_OPTIONS = [
   { value: "single", label: "System prompt" },
@@ -92,7 +95,7 @@ function TurnsEditor({ turns, onChange }) {
 TurnsEditor.propTypes = { turns: PropTypes.array.isRequired, onChange: PropTypes.func.isRequired };
 
 /** One editor for one target. The same component serves global, per key and per model. */
-function InjectionEditor({ entry, saving, onSave, onDelete, targetLabel }) {
+function InjectionEditor({ entry, saving, onSave, onDelete, targetLabel, templates = [], onSaveTemplate }) {
   const [draft, setDraft] = useState(() => draftFromEntry(entry));
   useEffect(() => { setDraft(draftFromEntry(entry)); }, [entry]);
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
@@ -128,6 +131,19 @@ function InjectionEditor({ entry, saving, onSave, onDelete, targetLabel }) {
 
       <Input label="Name (optional)" value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="e.g. Friendly persona" />
 
+      {templates.length > 0 && (
+        <Select
+          label="Load from library"
+          options={templates.map((t) => ({ value: t.name, label: t.name }))}
+          placeholder="Choose a saved prompt"
+          value=""
+          onChange={(e) => {
+            const picked = templates.find((t) => t.name === e.target.value);
+            if (picked) setDraft(draftFromEntry({ ...picked, enabled: draft.enabled }));
+          }}
+        />
+      )}
+
       <div className="flex flex-wrap items-center gap-2">
         <Button icon="save" loading={saving} disabled={empty} onClick={() => onSave(payloadFromDraft(draft))}>
           Save
@@ -137,7 +153,13 @@ function InjectionEditor({ entry, saving, onSave, onDelete, targetLabel }) {
             Remove
           </Button>
         )}
+        {onSaveTemplate && (
+          <Button variant="outline" icon="bookmark" disabled={saving || empty || !draft.name.trim()} onClick={() => onSaveTemplate(draft.name.trim(), payloadFromDraft(draft))}>
+            Save to library
+          </Button>
+        )}
         {empty && <span className="text-xs text-text-muted">Add some text to save.</span>}
+        {!empty && !draft.name.trim() && onSaveTemplate && <span className="text-xs text-text-muted">Give it a name to keep it in the library.</span>}
       </div>
     </div>
   );
@@ -148,6 +170,8 @@ InjectionEditor.propTypes = {
   onSave: PropTypes.func.isRequired,
   onDelete: PropTypes.func.isRequired,
   targetLabel: PropTypes.string.isRequired,
+  templates: PropTypes.array,
+  onSaveTemplate: PropTypes.func,
 };
 
 function Section({ icon, title, description, children }) {
@@ -170,6 +194,7 @@ export default function PromptInjectionClient() {
   const notify = useNotificationStore();
   const [config, setConfig] = useState(null);
   const [keys, setKeys] = useState([]);
+  const [templates, setTemplates] = useState([]);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState("");
   const [keyId, setKeyId] = useState("");
@@ -184,6 +209,7 @@ export default function PromptInjectionClient() {
       const data = await res.json();
       setConfig(data.config);
       setKeys(data.keys || []);
+      setTemplates(data.templates || []);
       setKeyId((current) => current || data.keys?.[0]?.id || "");
     } catch {
       setLoadError("Could not load Prompt Injection.");
@@ -222,6 +248,34 @@ export default function PromptInjectionClient() {
     }
   };
 
+  // Only the library is refreshed here: reloading the whole configuration would replace the entry
+  // objects and throw away what is typed into an editor but not saved yet.
+  const loadTemplates = async () => {
+    try {
+      const res = await fetch("/api/prompt-injection/templates", { cache: "no-store" });
+      if (res.ok) setTemplates((await res.json()).templates || []);
+    } catch { /* the list stays as it was */ }
+  };
+
+  const saveTemplate = async (name, payload) => {
+    const res = await fetch("/api/prompt-injection/templates", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, name }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { notify.error(data.error || "Could not save to the library."); return; }
+    notify.success(`Saved "${name}" to the library`);
+    await loadTemplates();
+  };
+
+  const removeTemplate = async (name) => {
+    const res = await fetch(`/api/prompt-injection/templates?${new URLSearchParams({ name })}`, { method: "DELETE" });
+    if (!res.ok) { notify.error("Could not remove it from the library."); return; }
+    notify.success("Removed from the library");
+    await loadTemplates();
+  };
+
   const keyOptions = useMemo(() => keys.map((k) => ({ value: k.id, label: config?.byKey?.[k.id] ? `${k.name} (has injection)` : k.name })), [keys, config]);
   const modelNames = useMemo(() => Object.keys(config?.byModel || {}), [config]);
   const cleanModel = modelName.trim();
@@ -245,6 +299,8 @@ export default function PromptInjectionClient() {
       <Section icon="public" title="Everyone" description="Added to every chat request.">
         <InjectionEditor
           targetLabel="everyone"
+          templates={templates}
+          onSaveTemplate={saveTemplate}
           entry={config.global}
           saving={saving === "global:"}
           onSave={(payload) => save("global", null, payload)}
@@ -261,6 +317,8 @@ export default function PromptInjectionClient() {
             <InjectionEditor
               key={keyId}
               targetLabel="this key"
+              templates={templates}
+              onSaveTemplate={saveTemplate}
               entry={config.byKey?.[keyId]}
               saving={saving === `key:${keyId}`}
               onSave={(payload) => save("key", keyId, payload)}
@@ -285,6 +343,8 @@ export default function PromptInjectionClient() {
           <InjectionEditor
             key={cleanModel}
             targetLabel={cleanModel}
+            templates={templates}
+            onSaveTemplate={saveTemplate}
             entry={config.byModel?.[cleanModel]}
             saving={saving === `model:${cleanModel}`}
             onSave={(payload) => save("model", cleanModel, payload)}
@@ -309,6 +369,10 @@ export default function PromptInjectionClient() {
           </ul>
         </Card>
       )}
+
+      <StackPreview keys={keys} modelNames={modelNames} />
+      <LibraryPanel templates={templates} onDelete={removeTemplate} />
+      <TransferPanel onImported={load} />
     </div>
   );
 }

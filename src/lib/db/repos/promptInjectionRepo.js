@@ -4,7 +4,7 @@
 //   byModel  -> { [modelName]: injection }
 // Stored in the generic kv table, so backups already include it and no migration is needed.
 import { makeKv } from "../helpers/kvStore.js";
-import { getApiKeyById, getApiKeyByKey } from "./apiKeysRepo.js";
+import { getApiKeyById, getApiKeyByKey, getApiKeys } from "./apiKeysRepo.js";
 import {
   EMPTY_CONFIG,
   cleanConfig,
@@ -13,11 +13,22 @@ import {
   planInjection,
   MAX_TARGET_CHARS,
 } from "../../promptInjection/normalize.js";
+import {
+  MAX_TEMPLATES,
+  buildExport,
+  cleanTemplate,
+  cleanTemplateMap,
+  parseImport,
+  planImport,
+  publicPlan,
+  summarisePlan,
+} from "../../promptInjection/transfer.js";
 
 const kv = makeKv("promptInjections");
 const GLOBAL = "global";
 const BY_KEY = "byKey";
 const BY_MODEL = "byModel";
+const TEMPLATES = "templates";
 
 // A request reads this on every chat call, so keep a very short cache. It is invalidated on every
 // write in this process; the TTL only covers a second instance writing to the same database.
@@ -109,4 +120,110 @@ export async function resolvePromptInjectionPlan({ rawApiKey = null, modelNames 
   } catch {
     return planInjection([]);
   }
+}
+
+// ---- prompt library: named prompts the admin can load into any target -------------------------
+
+export async function getPromptTemplates() {
+  return cleanTemplateMap(await kv.get(TEMPLATES, {}));
+}
+
+export async function savePromptTemplate(name, input) {
+  const entry = cleanTemplate(name, { ...input, updatedAt: new Date().toISOString() });
+  if (!entry) return { ok: false, error: "A template needs a name and a prompt (or at least one turn)." };
+  const all = await getPromptTemplates();
+  if (!Object.prototype.hasOwnProperty.call(all, entry.name) && Object.keys(all).length >= MAX_TEMPLATES) {
+    return { ok: false, error: `The library is full (${MAX_TEMPLATES} templates).` };
+  }
+  all[entry.name] = entry;
+  await kv.set(TEMPLATES, all);
+  return { ok: true, entry };
+}
+
+export async function deletePromptTemplate(name) {
+  const all = await getPromptTemplates();
+  if (!Object.prototype.hasOwnProperty.call(all, name)) return false;
+  delete all[name];
+  if (Object.keys(all).length) await kv.set(TEMPLATES, all);
+  else await kv.remove(TEMPLATES);
+  return true;
+}
+
+// ---- export / import ---------------------------------------------------------------------------
+
+export async function exportPromptInjections() {
+  const [config, templates, keys] = await Promise.all([getPromptInjectionConfig(), getPromptTemplates(), getApiKeys()]);
+  return buildExport({ config, templates, keys: keys.map((k) => ({ id: k.id, name: k.name })) });
+}
+
+async function currentState() {
+  const [config, templates, keys] = await Promise.all([getPromptInjectionConfig(), getPromptTemplates(), getApiKeys()]);
+  return { config, templates, keys: keys.map((k) => ({ id: k.id, name: k.name })) };
+}
+
+/**
+ * Check an uploaded export and say what importing it would do. Pass `apply: true` to do it.
+ * The plan is always computed here, against the data as it is now, never taken from the client.
+ */
+export async function importPromptInjections(raw, { onConflict = "skip", apply = false } = {}) {
+  const parsed = parseImport(raw);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  const state = await currentState();
+  const rows = planImport(parsed.candidates, state, onConflict === "overwrite" ? "overwrite" : "skip");
+  const summary = summarisePlan(rows);
+  if (!apply) return { ok: true, applied: false, summary, plan: publicPlan(rows) };
+
+  const now = new Date().toISOString();
+  const todo = rows.filter((r) => r.action !== "skip");
+  const stamp = (entry) => ({ ...entry, updatedAt: now });
+  const byKey = { ...((await kv.get(BY_KEY, {})) || {}) };
+  const byModel = { ...((await kv.get(BY_MODEL, {})) || {}) };
+  const templates = { ...state.templates };
+  let global = null;
+  for (const r of todo) {
+    if (r.scope === "global") global = stamp(r.entry);
+    else if (r.scope === "key") byKey[r.target] = stamp(r.entry);
+    else if (r.scope === "model") byModel[r.target] = stamp(r.entry);
+    else if (r.scope === "template") templates[r.target] = stamp(r.entry);
+  }
+  if (global) await kv.set(GLOBAL, global);
+  if (todo.some((r) => r.scope === "key")) await kv.set(BY_KEY, byKey);
+  if (todo.some((r) => r.scope === "model")) await kv.set(BY_MODEL, byModel);
+  if (todo.some((r) => r.scope === "template")) await kv.set(TEMPLATES, templates);
+  invalidate();
+  return { ok: true, applied: true, summary, plan: publicPlan(rows) };
+}
+
+// ---- stack preview -----------------------------------------------------------------------------
+
+/**
+ * What one request would receive, in stacking order, without sending anything.
+ * `model` is the name the client would send; `apiKeyId` is optional.
+ */
+export async function previewPromptInjectionStack({ model = "", apiKeyId = null } = {}) {
+  const config = await getPromptInjectionConfig();
+  const name = typeof model === "string" ? model.trim() : "";
+  const stack = resolveStack(config, { apiKeyId: apiKeyId || null, modelNames: name ? [name] : [] });
+  const plan = planInjection(stack);
+  return {
+    layers: stack.map((s) => ({
+      scope: s.scope,
+      target: s.target,
+      name: s.name || null,
+      mode: s.mode,
+      position: s.mode === "chat" ? null : s.position,
+      chars: s.mode === "chat" ? s.turns.reduce((n, t) => n + t.content.length, 0) : s.content.length,
+      turns: s.mode === "chat" ? s.turns.length : 0,
+    })),
+    result: {
+      systemBefore: plan.prepend.length,
+      systemAfter: plan.append.length,
+      turns: plan.turns.length,
+    },
+    // Disabled injections are skipped by the stack, so say which ones were left out and why.
+    paused: ["global", "key", "model"].flatMap((scope) => {
+      const entry = scope === "global" ? config.global : scope === "key" ? config.byKey?.[apiKeyId] : config.byModel?.[name];
+      return entry && entry.enabled === false ? [{ scope, name: entry.name || null }] : [];
+    }),
+  };
 }

@@ -3,51 +3,26 @@ import { getApiKeys } from "@/lib/localDb";
 import {
   deletePromptInjection,
   getPromptInjectionConfig,
+  getPromptTemplates,
   savePromptInjection,
 } from "@/lib/db/repos/promptInjectionRepo";
-import { recordSecurityEvent } from "@/lib/db/repos/securityLogRepo";
-import { getSessionContext } from "@/lib/auth/dashboardPermissions";
+import { audit as writeAudit, requireAdmin } from "./_shared";
 
 export const dynamic = "force-dynamic";
 
-// Prompt Injection changes the content of requests made by other people and other keys, so it is
-// administrator-only. It has no API-key permission rule on purpose: src/lib/auth/permissionPaths.js
-// denies any /api/* path that is not listed, so a key session gets 403. The check below repeats it,
-// so the rule still holds if that table changes.
-async function requireAdmin() {
-  const ctx = await getSessionContext();
-  if (ctx.session?.role === "apikey") {
-    return { error: NextResponse.json({ error: "Prompt Injection is available to administrators only" }, { status: 403 }) };
-  }
-  return { ctx };
-}
-
 const SCOPES = new Set(["global", "key", "model"]);
 
-async function audit(ctx, method, detail) {
-  try {
-    await recordSecurityEvent({
-      type: "prompt_injection_changed",
-      severity: "warn",
-      actor: "Password user",
-      method,
-      path: "/api/prompt-injection",
-      detail,
-    });
-  } catch {
-    // Auditing is best effort.
-  }
-}
+const audit = (ctx, method, detail) => writeAudit("prompt_injection_changed", method, "/api/prompt-injection", detail);
 
 /** GET /api/prompt-injection - the whole configuration, plus the keys it can target. */
 export async function GET() {
   const { error } = await requireAdmin();
   if (error) return error;
   try {
-    const config = await getPromptInjectionConfig();
+    const [config, templates] = await Promise.all([getPromptInjectionConfig(), getPromptTemplates()]);
     // Only id and name of each key: the secret key value never leaves the server here.
     const keys = (await getApiKeys()).map((k) => ({ id: k.id, name: k.name }));
-    return NextResponse.json({ config, keys });
+    return NextResponse.json({ config, keys, templates: Object.values(templates) });
   } catch (e) {
     console.error("[API] Failed to read prompt injection:", e);
     return NextResponse.json({ error: "Failed to read prompt injection" }, { status: 500 });

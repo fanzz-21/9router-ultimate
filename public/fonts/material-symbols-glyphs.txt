@@ -88,6 +88,7 @@ fiber_manual_record
 file_copy
 file_download
 file_open
+file_upload
 filter_list_off
 find_in_page
 forum

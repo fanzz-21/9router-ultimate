@@ -89,6 +89,31 @@ describe("overview access, through the production guard", () => {
     });
   }
 
+  // The export, import, library and preview routes read or change the same data, so they are admin-only too.
+  const subRoutes = [
+    ["/api/prompt-injection/export", ["GET"]],
+    ["/api/prompt-injection/import", ["POST"]],
+    ["/api/prompt-injection/templates", ["GET", "PUT", "DELETE"]],
+    ["/api/prompt-injection/preview", ["GET"]],
+  ];
+  for (const [path, methods] of subRoutes) {
+    for (const method of methods) {
+      it(`anonymous ${method} ${path} is refused`, async () => {
+        expect(statusOf(await guard.proxy(makeRequest(path, { method })))).toBe(401);
+      });
+
+      it(`an API key session gets 403 on ${method} ${path} even holding every permission`, async () => {
+        const token = await createDashboardAuthToken({ role: "apikey", permissions: FULL_PERMISSIONS });
+        expect(statusOf(await guard.proxy(makeRequest(path, { method, token })))).toBe(403);
+      });
+
+      it(`an administrator session may ${method} ${path}`, async () => {
+        const token = await createDashboardAuthToken({ role: "admin" });
+        expect(isPassThrough(await guard.proxy(makeRequest(path, { method, token })))).toBe(true);
+      });
+    }
+  }
+
   it("an API key session cannot open the Prompt Injection page", async () => {
     const token = await createDashboardAuthToken({ role: "apikey", permissions: FULL_PERMISSIONS });
     const res = await guard.proxy(makeRequest("/dashboard/prompt-injection", { token }));
