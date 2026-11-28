@@ -7,6 +7,7 @@ import { ConfirmModal } from "./Modal";
 import { useSessionStore } from "@/store/sessionStore";
 import useThemeStore from "@/store/themeStore";
 import { describeColorMode } from "@/lib/theme/colorMode";
+import { ACCENTS } from "@/lib/theme/accent";
 
 function MenuItem({ icon, label, onClick, trailing, danger }) {
   return (
@@ -48,6 +49,8 @@ export default function HeaderMenu({ onLogout }) {
   const colorMode = useThemeStore((state) => state.colorMode);
   const toggleColorMode = useThemeStore((state) => state.toggleTheme);
   const colorModeItem = describeColorMode(colorMode);
+  const accent = useThemeStore((state) => state.accent);
+  const setAccent = useThemeStore((state) => state.setAccent);
 
   const handleShutdown = async () => {
     setIsShuttingDown(true);
@@ -93,6 +96,27 @@ export default function HeaderMenu({ onLogout }) {
               trailing={<span className="text-xs text-text-muted">{colorModeItem.hint}</span>}
               onClick={toggleColorMode}
             />
+            <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+              <span className="flex items-center gap-3 text-sm text-text-main">
+                <span className="material-symbols-outlined text-[20px] text-text-muted" aria-hidden="true">palette</span>
+                Accent
+              </span>
+              <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Accent colour">
+                {ACCENTS.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={accent === a.id}
+                    aria-label={a.label}
+                    title={a.label}
+                    onClick={() => setAccent(a.id)}
+                    className={`size-5 rounded-full border-2 ${accent === a.id ? "border-text-main" : "border-border-subtle"}`}
+                    style={{ backgroundColor: a.swatch }}
+                  />
+                ))}
+              </div>
+            </div>
             <MenuItem
               icon="history_toggle_off"
               label="Change Log"

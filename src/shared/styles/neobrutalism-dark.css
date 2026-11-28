@@ -140,3 +140,12 @@ html.neobrutalism.dark .neo-sidebar nav a:not([aria-current="page"]):hover .mate
 html.neobrutalism.dark .neo-sidebar nav button:hover .material-symbols-outlined {
   color: var(--neo-on-accent) !important;
 }
+
+/* ---- accent variants in dark mode: only the primary colour, toned for the dark canvas --------- */
+html.neobrutalism.dark.accent-blue { --neo-coral: #4289fa; --color-primary: #4289fa; --color-primary-hover: #649efb; }
+html.neobrutalism.dark.accent-green { --neo-coral: #17cf79; --color-primary: #17cf79; --color-primary-hover: #41d891; }
+html.neobrutalism.dark.accent-orange { --neo-coral: #f97d10; --color-primary: #f97d10; --color-primary-hover: #fa943b; }
+html.neobrutalism.dark.accent-red { --neo-coral: #f65a5d; --color-primary: #f65a5d; --color-primary-hover: #f8787a; }
+html.neobrutalism.dark.accent-yellow { --neo-coral: #f5ca0a; --color-primary: #f5ca0a; --color-primary-hover: #f7d436; }
+html.neobrutalism.dark.accent-pink { --neo-coral: #f55ca3; --color-primary: #f55ca3; --color-primary-hover: #f779b4; }
+html.neobrutalism.dark.accent-violet { --neo-coral: #9e77f8; --color-primary: #9e77f8; --color-primary-hover: #af8ff9; }

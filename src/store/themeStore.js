@@ -7,6 +7,12 @@ import {
   resolveColorMode,
   writeStoredColorMode,
 } from "@/lib/theme/colorMode";
+import {
+  DEFAULT_ACCENT,
+  normalizeAccent,
+  readStoredAccent,
+  writeStoredAccent,
+} from "@/lib/theme/accent";
 
 // One palette (neobrutalism) is locked site-wide; only light / dark / system varies, and that
 // is a per-browser preference kept in localStorage (see src/lib/theme/colorMode.js).
@@ -26,12 +32,16 @@ const useThemeStore = create((set, get) => ({
   colorMode: "system",
   /** "light" | "dark": what is actually rendered. */
   resolvedMode: "light",
+  /** The accent colour id (see src/lib/theme/accent.js). */
+  accent: DEFAULT_ACCENT,
 
   /** Called by ThemeProvider / shell; the palette is locked, the colour mode is read from storage. */
   setServerTheme: () => {
     const colorMode = typeof window === "undefined" ? "system" : readStoredColorMode(window.localStorage);
     set({ theme: THEME_ID, canChangeTheme: false, hydrated: true });
     get().setColorMode(colorMode, { persist: false });
+    const accent = typeof window === "undefined" ? DEFAULT_ACCENT : readStoredAccent(window.localStorage);
+    get().setAccent(accent, { persist: false });
   },
 
   /** The palette is fixed. Kept so existing callers keep working. */
@@ -47,6 +57,23 @@ const useThemeStore = create((set, get) => ({
     set({ colorMode: mode, resolvedMode });
     applyTheme(THEME_ID, resolvedMode);
     return resolvedMode;
+  },
+
+  /** Set the accent colour. Applies the html class and (by default) stores the choice. */
+  setAccent: (accent, { persist = true } = {}) => {
+    const next = normalizeAccent(accent);
+    if (persist && typeof window !== "undefined") writeStoredAccent(window.localStorage, next);
+    if (typeof document !== "undefined" && document.documentElement) {
+      const list = document.documentElement.classList;
+      // Collect first (removing while iterating a live DOMTokenList skips entries), and read by index so
+      // a minimal classList mock without a Symbol.iterator still works.
+      const stale = [];
+      for (let i = 0; i < list.length; i++) { const c = list.item ? list.item(i) : list[i]; if (c && c.indexOf("accent-") === 0) stale.push(c); }
+      for (const c of stale) list.remove(c);
+      if (next !== DEFAULT_ACCENT) list.add(`accent-${next}`);
+    }
+    set({ accent: next });
+    return next;
   },
 
   /** light -> dark -> system -> light */

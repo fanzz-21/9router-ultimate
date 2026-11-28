@@ -471,3 +471,63 @@ html.neobrutalism select option { background: var(--neo-white); color: var(--neo
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ---- accent variants: each only re-points the primary colour and the page tint ---------------
+   The default accent (coral) is the base theme and carries no class. Light-mode values below; the dark
+   file tones each `main` for the dark canvas. On-accent text stays dark and clears WCAG AA everywhere. */
+html.neobrutalism.accent-blue {
+  --neo-coral: #5294ff;
+  --color-brand-50: #eef4ff; --color-brand-100: #dceaff; --color-brand-200: #bad4ff;
+  --color-brand-300: #8fb9ff; --color-brand-400: #6ca4ff; --color-brand-500: var(--neo-coral);
+  --color-brand-600: #467ed9; --color-brand-700: #3560a6; --color-brand-800: #254373; --color-brand-900: #172947;
+  --color-primary: #3560a6; --color-primary-hover: #294a80;
+  --neo-paper: #dcebfe; --neo-paper-deep: #cfddef; --color-sidebar: #d3e2f4;
+}
+html.neobrutalism.accent-green {
+  --neo-coral: #05e17a;
+  --color-brand-50: #e6fcf2; --color-brand-100: #cdf9e4; --color-brand-200: #9bf3ca;
+  --color-brand-300: #5ceca9; --color-brand-400: #2ae68e; --color-brand-500: var(--neo-coral);
+  --color-brand-600: #04bf68; --color-brand-700: #03924f; --color-brand-800: #026537; --color-brand-900: #013f22;
+  --color-primary: #03924f; --color-primary-hover: #02703d;
+  --neo-paper: #defce9; --neo-paper-deep: #d1eddb; --color-sidebar: #d5f2e0;
+}
+html.neobrutalism.accent-orange {
+  --neo-coral: #ff7a05;
+  --color-brand-50: #fff2e6; --color-brand-100: #ffe4cd; --color-brand-200: #ffca9b;
+  --color-brand-300: #ffa95c; --color-brand-400: #ff8e2a; --color-brand-500: var(--neo-coral);
+  --color-brand-600: #d96804; --color-brand-700: #a64f03; --color-brand-800: #733702; --color-brand-900: #472201;
+  --color-primary: #a64f03; --color-primary-hover: #803d02;
+  --neo-paper: #ffedd6; --neo-paper-deep: #f0dfc9; --color-sidebar: #f5e4cd;
+}
+html.neobrutalism.accent-red {
+  --neo-coral: #ff6164;
+  --color-brand-50: #ffeff0; --color-brand-100: #ffdfe0; --color-brand-200: #ffc0c1;
+  --color-brand-300: #ff989a; --color-brand-400: #ff797b; --color-brand-500: var(--neo-coral);
+  --color-brand-600: #d95255; --color-brand-700: #a63f41; --color-brand-800: #732c2d; --color-brand-900: #471b1c;
+  --color-primary: #a63f41; --color-primary-hover: #803032;
+  --neo-paper: #ffe0e0; --neo-paper-deep: #f0d3d3; --color-sidebar: #f5d7d7;
+}
+html.neobrutalism.accent-yellow {
+  --neo-coral: #facc00;
+  --color-brand-50: #fefae6; --color-brand-100: #fef5cc; --color-brand-200: #fdeb99;
+  --color-brand-300: #fcde59; --color-brand-400: #fbd426; --color-brand-500: var(--neo-coral);
+  --color-brand-600: #d4ad00; --color-brand-700: #a28500; --color-brand-800: #705c00; --color-brand-900: #463900;
+  --color-primary: #a28500; --color-primary-hover: #7d6600;
+  --neo-paper: #fdf7c4; --neo-paper-deep: #eee8b8; --color-sidebar: #f3edbc;
+}
+html.neobrutalism.accent-pink {
+  --neo-coral: #fc64ab;
+  --color-brand-50: #fff0f7; --color-brand-100: #fee0ee; --color-brand-200: #fec1dd;
+  --color-brand-300: #fd9ac8; --color-brand-400: #fc7bb8; --color-brand-500: var(--neo-coral);
+  --color-brand-600: #d65591; --color-brand-700: #a4416f; --color-brand-800: #712d4d; --color-brand-900: #471c30;
+  --color-primary: #a4416f; --color-primary-hover: #7e3256;
+  --neo-paper: #fce9f3; --neo-paper-deep: #eddbe4; --color-sidebar: #f2e0e9;
+}
+html.neobrutalism.accent-violet {
+  --neo-coral: #a985ff;
+  --color-brand-50: #f6f3ff; --color-brand-100: #eee7ff; --color-brand-200: #ddceff;
+  --color-brand-300: #c7b0ff; --color-brand-400: #b697ff; --color-brand-500: var(--neo-coral);
+  --color-brand-600: #9071d9; --color-brand-700: #6e56a6; --color-brand-800: #4c3c73; --color-brand-900: #2f2547;
+  --color-primary: #6e56a6; --color-primary-hover: #544280;
+  --neo-paper: #eee6fe; --neo-paper-deep: #e0d8ef; --color-sidebar: #e4ddf4;
+}
