@@ -14,6 +14,8 @@ import { getClientIp } from "@/lib/auth/loginLimiter";
 import { getModelInfo, getComboModels } from "../services/model.js";
 import { handleChatCore } from "open-sse/handlers/chatCore.js";
 import { resolvePromptInjectionPlan } from "@/lib/db/repos/promptInjectionRepo";
+import { recordPromptInjectionFire } from "@/lib/db/repos/promptInjectionStatsRepo";
+import { applyLockedSampling } from "@/lib/promptInjection/normalize";
 import { DEFAULT_HEADROOM_URL } from "@/lib/headroom/detect";
 import { getTransform as getPxpipeTransform } from "@/lib/pxpipe/loader.js";
 import { appendPxpipeEvent } from "@/lib/pxpipe/events.js";
@@ -397,6 +399,8 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
     rawApiKey: apiKey,
     modelNames: [requestedModel, modelStr, `${provider}/${effectiveModel}`].filter(Boolean),
   });
+  // Count the request once (not once per fallback attempt). Coordinates only, never prompt text; never throws.
+  recordPromptInjectionFire(promptInjection.layers);
 
   // Try with available accounts (fallback on errors)
   const excludeConnectionIds = new Set();
@@ -455,7 +459,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
     // Use shared chatCore
     const providerThinking = (chatSettings.providerThinking || {})[provider] || null;
     const result = await handleChatCore({
-      body: { ...body, model: `${provider}/${effectiveModel}` },
+      body: applyLockedSampling({ ...body, model: `${provider}/${effectiveModel}` }, promptInjection.sampling),
       modelInfo: { provider, model: effectiveModel },
       requestedModel,
       modelMultipliers,

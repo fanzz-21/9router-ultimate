@@ -6,7 +6,7 @@
 // Importing is two steps so nothing changes by surprise: parseImport() checks the file, planImport()
 // says what would happen to every entry (new / overwrite / skip, and why), and only then is the plan
 // applied. The plan carries targets and actions, never prompt text.
-import { cleanInjection, MAX_NAME_CHARS, MAX_TARGET_CHARS } from "./normalize.js";
+import { cleanInjection, cleanVariant, cleanVariantName, MAX_NAME_CHARS, MAX_TARGET_CHARS, MAX_VARIANTS } from "./normalize.js";
 
 export const EXPORT_APP = "9router-ultimate";
 export const EXPORT_KIND = "prompt-injections";
@@ -57,6 +57,7 @@ export function buildExport({ config, keys = [], templates = {}, now = new Date(
     global: config?.global || null,
     byKey,
     byModel: { ...(config?.byModel || {}) },
+    variants: { ...(config?.byVariant || {}) },
     templates: { ...templates },
   };
 }
@@ -96,6 +97,11 @@ export function parseImport(raw) {
   for (const [model, entry] of Object.entries(raw.byModel || {})) {
     candidates.push({ scope: "model", target: safeKey(model) ? model.trim() : "", entry: safeKey(model) ? cleanInjection(entry) : null });
   }
+  if (raw.variants !== undefined && !isPlainObject(raw.variants)) return { ok: false, error: "The export is malformed (variants)." };
+  for (const [name, entry] of Object.entries(raw.variants || {})) {
+    const clean = cleanVariantName(name);
+    candidates.push({ scope: "variant", target: clean || cleanName(name), entry: clean ? cleanVariant(entry, clean) : null });
+  }
   if (raw.templates !== undefined && !isPlainObject(raw.templates)) return { ok: false, error: "The export is malformed (templates)." };
   for (const [name, entry] of Object.entries(raw.templates || {})) {
     const clean = cleanTemplate(name, entry);
@@ -111,12 +117,12 @@ export function parseImport(raw) {
 /**
  * Decide what importing `candidates` would do, against the current state.
  *
- * @param {object} state  { config, keys: [{id,name}], templates }
+ * @param {object} state  { config, keys: [{id,name}], templates, variantProblems: { [name]: why it cannot be used } }
  * @param {"skip"|"overwrite"} onConflict  what to do with a target that already has an injection
  * @returns {Array<{scope, target, label, action: "new"|"overwrite"|"skip", reason?, entry?}>}
  *   `target` is already resolved for this instance (a key id that exists here).
  */
-export function planImport(candidates, { config, keys = [], templates = {} }, onConflict = "skip") {
+export function planImport(candidates, { config, keys = [], templates = {}, variantProblems = {} }, onConflict = "skip") {
   const overwrite = onConflict === "overwrite";
   const rows = [];
   const seen = new Set();
@@ -157,6 +163,12 @@ export function planImport(candidates, { config, keys = [], templates = {} }, on
       const label = c.target ? `Model ${c.target}` : "Model";
       if (!c.entry || !c.target) skip("model", c.target, label, "Empty or invalid entry");
       else settle("model", c.target, label, c.entry, hasOwn(config?.byModel, c.target));
+    } else if (c.scope === "variant") {
+      const label = c.target ? `Variant "${c.target}"${c.entry ? ` serving ${c.entry.model}` : ""}` : "Variant";
+      if (!c.entry || !c.target) skip("variant", c.target, label, "Empty or invalid entry");
+      else if (hasOwn(variantProblems, c.target)) skip("variant", c.target, label, variantProblems[c.target]);
+      else if (!hasOwn(config?.byVariant, c.target) && Object.keys(config?.byVariant || {}).length + rows.filter((r) => r.scope === "variant" && r.action === "new").length >= MAX_VARIANTS) skip("variant", c.target, label, "There are too many variants");
+      else settle("variant", c.target, label, c.entry, hasOwn(config?.byVariant, c.target));
     } else if (c.scope === "template") {
       const label = c.target ? `Library: ${c.target}` : "Library";
       if (!c.entry || !c.target) skip("template", c.target, label, "Empty or invalid entry");

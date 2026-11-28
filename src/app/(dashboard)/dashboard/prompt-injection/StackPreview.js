@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { Badge, Card, Input, Select } from "@/shared/components";
 
-const SCOPE_LABEL = { global: "Everyone", key: "API key", model: "Model" };
+const SCOPE_LABEL = { global: "Everyone", key: "API key", variant: "Variant", model: "Model" };
 const NO_KEY = "none";
 
 /**
@@ -46,7 +46,7 @@ export default function StackPreview({ keys, modelNames }) {
         </div>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Input label="Model name" value={model} onChange={(e) => setModel(e.target.value)} placeholder="provider/model or combo name" list="pi-preview-models" />
+        <Input label="Model or variant name" value={model} onChange={(e) => setModel(e.target.value)} placeholder="provider/model or combo name" list="pi-preview-models" />
         <Select label="API key" options={keyOptions} value={keyId} onChange={(e) => setKeyId(e.target.value)} />
       </div>
       <datalist id="pi-preview-models">
@@ -69,6 +69,8 @@ export default function StackPreview({ keys, modelNames }) {
                     {layer.mode === "chat"
                       ? `${layer.turns} scripted turn${layer.turns === 1 ? "" : "s"}`
                       : `${layer.chars.toLocaleString()} characters, ${layer.position === "prepend" ? "before" : "after"} the system prompt`}
+                    {layer.model ? ` · serves ${layer.model}` : ""}
+                    {layer.sampling ? ` · locks ${Object.entries(layer.sampling).map(([k, v]) => `${k} ${v}`).join(", ")}` : ""}
                   </span>
                 </li>
               ))}

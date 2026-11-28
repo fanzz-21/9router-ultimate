@@ -194,7 +194,7 @@ describe("library, export and import against a real database", () => {
   it("a library entry is not an injection: it is never applied to a request", async () => {
     await repo.savePromptTemplate("Loud", { mode: "single", content: "LIBRARY-ONLY" });
     const plan = await repo.resolvePromptInjectionPlan({ rawApiKey: null, modelNames: ["Loud", "kr/x"] });
-    expect(plan).toEqual({ prepend: "", append: "", turns: [], names: [] });
+    expect(plan).toEqual({ prepend: "", append: "", turns: [], names: [], sampling: null, layers: [] });
   });
 
   it("exports everything with key names, and importing it into an empty instance restores it", async () => {

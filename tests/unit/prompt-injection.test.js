@@ -58,7 +58,7 @@ describe("cleanInjectionMap / cleanConfig", () => {
 
   it("tolerates garbage config", () => {
     for (const bad of [null, undefined, 4, "s", [], { byKey: [], byModel: "x" }]) {
-      expect(cleanConfig(bad)).toEqual({ global: null, byKey: {}, byModel: {} });
+      expect(cleanConfig(bad)).toEqual({ global: null, byKey: {}, byModel: {}, byVariant: {} });
     }
   });
 });
@@ -120,7 +120,7 @@ describe("planInjection", () => {
   });
 
   it("an empty stack is an empty plan", () => {
-    expect(planInjection([])).toEqual({ prepend: "", append: "", turns: [], names: [] });
+    expect(planInjection([])).toEqual({ prepend: "", append: "", turns: [], names: [], sampling: null, layers: [] });
   });
 });
 
@@ -247,7 +247,7 @@ describe("repository against a real database", () => {
     // Break the adapter for this call only.
     globalThis._dbAdapter.instance = { get() { throw new Error("db down"); }, all() { throw new Error("db down"); }, run() { throw new Error("db down"); } };
     const plan = await repo.resolvePromptInjectionPlan({ rawApiKey: "x", modelNames: ["m"] });
-    expect(plan).toEqual({ prepend: "", append: "", turns: [], names: [] });
+    expect(plan).toEqual({ prepend: "", append: "", turns: [], names: [], sampling: null, layers: [] });
     await closeDb();
   });
 });

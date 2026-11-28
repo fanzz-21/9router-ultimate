@@ -43,6 +43,7 @@ compare
 compare_arrows
 compress
 computer
+content_copy
 dark_mode
 dashboard
 data_array
@@ -68,6 +69,7 @@ drive_file_move
 drive_folder_upload
 dynamic_feed
 east
+edit
 edit_document
 edit_note
 edit_square
@@ -101,6 +103,7 @@ heart_plus
 help
 help_center
 help_outline
+history
 history_toggle_off
 hourglass_bottom
 hourglass_top
