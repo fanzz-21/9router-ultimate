@@ -3,6 +3,7 @@
 //   byKey    -> { [apiKeyId]: injection }     (id, never the secret key string)
 //   byModel  -> { [modelName]: injection }    (older data; new ones are variants)
 //   byVariant-> { [variantName]: injection + { model, sampling } }
+//   byKeyModel-> { [apiKeyId]: { [modelName]: injection } }   (older "ultra" data)
 // Stored in the generic kv table, so backups already include it and no migration is needed.
 import { makeKv } from "../helpers/kvStore.js";
 import { getApiKeyById, getApiKeyByKey, getApiKeys } from "./apiKeysRepo.js";
@@ -30,6 +31,7 @@ const GLOBAL = "global";
 const BY_KEY = "byKey";
 const BY_MODEL = "byModel";
 const BY_VARIANT = "byVariant";
+const BY_KEY_MODEL = "byKeyModel";
 const TEMPLATES = "templates";
 
 // A request reads this on every chat call, so keep a very short cache. It is invalidated on every
@@ -41,7 +43,7 @@ const invalidate = () => { cache = null; };
 export async function getPromptInjectionConfig() {
   if (cache && Date.now() - cache.at < CACHE_TTL_MS) return cache.value;
   const all = await kv.getAll();
-  const value = cleanConfig({ global: all[GLOBAL], byKey: all[BY_KEY], byModel: all[BY_MODEL], byVariant: all[BY_VARIANT] });
+  const value = cleanConfig({ global: all[GLOBAL], byKey: all[BY_KEY], byModel: all[BY_MODEL], byVariant: all[BY_VARIANT], byKeyModel: all[BY_KEY_MODEL] });
   cache = { at: Date.now(), value };
   return value;
 }
@@ -111,7 +113,7 @@ export async function resolvePromptInjectionPlan({ rawApiKey = null, modelNames 
   try {
     const config = await getPromptInjectionConfig();
     if (config === EMPTY_CONFIG) return planInjection([]);
-    const hasAny = config.global || Object.keys(config.byKey).length || Object.keys(config.byModel).length || Object.keys(config.byVariant).length;
+    const hasAny = config.global || Object.keys(config.byKey).length || Object.keys(config.byModel).length || Object.keys(config.byVariant).length || Object.keys(config.byKeyModel).length;
     if (!hasAny) return planInjection([]);
     let apiKeyId = null;
     if (rawApiKey && Object.keys(config.byKey).length) {
@@ -170,6 +172,13 @@ async function currentState() {
  * Check an uploaded export and say what importing it would do. Pass `apply: true` to do it.
  * The plan is always computed here, against the data as it is now, never taken from the client.
  */
+// A key+model coordinate is stored as "apiKeyId::modelName". The model name may itself contain "::"
+// only in pathological data; we split on the first one.
+function splitKeyModel(target) {
+  const i = typeof target === "string" ? target.indexOf("::") : -1;
+  return i > 0 ? [target.slice(0, i), target.slice(i + 2)] : [null, null];
+}
+
 export async function importPromptInjections(raw, { onConflict = "skip", apply = false } = {}) {
   const parsed = parseImport(raw);
   if (!parsed.ok) return { ok: false, error: parsed.error };
@@ -184,7 +193,7 @@ export async function importPromptInjections(raw, { onConflict = "skip", apply =
       if (why) variantProblems[c.target] = why;
     }
   }
-  const rows = planImport(parsed.candidates, { ...state, variantProblems }, onConflict === "overwrite" ? "overwrite" : "skip");
+  const rows = planImport(parsed.candidates, { ...state, variantProblems, unsupported: parsed.unsupported }, onConflict === "overwrite" ? "overwrite" : "skip");
   if (!apply) return { ok: true, applied: false, summary: summarisePlan(rows), plan: publicPlan(rows) };
 
   const now = new Date().toISOString();
@@ -192,12 +201,14 @@ export async function importPromptInjections(raw, { onConflict = "skip", apply =
   const stamp = (entry) => ({ ...entry, updatedAt: now });
   const byKey = { ...((await kv.get(BY_KEY, {})) || {}) };
   const byModel = { ...((await kv.get(BY_MODEL, {})) || {}) };
+  const byKeyModel = JSON.parse(JSON.stringify((await kv.get(BY_KEY_MODEL, {})) || {}));
   const templates = { ...state.templates };
   let global = null;
   for (const r of todo) {
     if (r.scope === "global") global = stamp(r.entry);
     else if (r.scope === "key") byKey[r.target] = stamp(r.entry);
     else if (r.scope === "model") byModel[r.target] = stamp(r.entry);
+    else if (r.scope === "keyModel") { const [kid, m] = splitKeyModel(r.target); if (kid && m) { (byKeyModel[kid] ??= {})[m] = stamp(r.entry); } }
     else if (r.scope === "template") templates[r.target] = stamp(r.entry);
   }
   // Variants go through the same path as saving one by hand, so Model Studio gets its entry too. One that
@@ -213,6 +224,7 @@ export async function importPromptInjections(raw, { onConflict = "skip", apply =
   if (global) await kv.set(GLOBAL, global);
   if (todo.some((r) => r.scope === "key")) await kv.set(BY_KEY, byKey);
   if (todo.some((r) => r.scope === "model")) await kv.set(BY_MODEL, byModel);
+  if (todo.some((r) => r.scope === "keyModel")) await kv.set(BY_KEY_MODEL, byKeyModel);
   if (todo.some((r) => r.scope === "template")) await kv.set(TEMPLATES, templates);
   invalidate();
   return { ok: true, applied: true, summary: summarisePlan(rows), plan: publicPlan(rows) };
@@ -255,7 +267,11 @@ export async function previewPromptInjectionStack({ model = "", apiKeyId = null 
             // A variant picked by name suppresses the model layer, so a paused model entry is not "left out".
             : own(config.byVariant, name) ? null : own(config.byModel, name);
       return entry && entry.enabled === false ? [{ scope, name: entry.name || null }] : [];
-    }),
+    }).concat(
+      // A paused key+model entry for this request's key and model.
+      (apiKeyId && name && config.byKeyModel?.[apiKeyId]?.[name]?.enabled === false && !(config.byVariant?.[name]))
+        ? [{ scope: "keyModel", name: config.byKeyModel[apiKeyId][name].name || null }] : []
+    ),
   };
 }
 
@@ -271,4 +287,28 @@ export async function writeVariantMap(map) {
 
 export async function readVariantMap() {
   return { ...((await kv.get(BY_VARIANT, {})) || {}) };
+}
+
+/** Replace the whole key+model map (older "ultra" data). */
+export async function writeKeyModelMap(map) {
+  if (map && Object.keys(map).length) await kv.set(BY_KEY_MODEL, map);
+  else await kv.remove(BY_KEY_MODEL);
+  invalidate();
+}
+
+export async function readKeyModelMap() {
+  return JSON.parse(JSON.stringify((await kv.get(BY_KEY_MODEL, {})) || {}));
+}
+
+/** Delete one key+model injection. `coord` is "apiKeyId::modelName". */
+export async function deleteKeyModelInjection(coord) {
+  const i = typeof coord === "string" ? coord.indexOf("::") : -1;
+  if (i <= 0) return false;
+  const kid = coord.slice(0, i), model = coord.slice(i + 2);
+  const map = await readKeyModelMap();
+  if (!map[kid] || !Object.prototype.hasOwnProperty.call(map[kid], model)) return false;
+  delete map[kid][model];
+  if (!Object.keys(map[kid]).length) delete map[kid];
+  await writeKeyModelMap(map);
+  return true;
 }

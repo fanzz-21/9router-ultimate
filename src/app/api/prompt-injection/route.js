@@ -7,11 +7,12 @@ import {
   savePromptInjection,
 } from "@/lib/db/repos/promptInjectionRepo";
 import { deleteVariant, listVariants, saveVariant } from "@/lib/db/repos/promptVariantRepo";
+import { deleteKeyModelInjection } from "@/lib/db/repos/promptInjectionRepo";
 import { audit as writeAudit, requireAdmin } from "./_shared";
 
 export const dynamic = "force-dynamic";
 
-const SCOPES = new Set(["global", "key", "model", "variant"]);
+const SCOPES = new Set(["global", "key", "model", "variant", "keyModel"]);
 
 const audit = (ctx, method, detail) => writeAudit("prompt_injection_changed", method, "/api/prompt-injection", detail);
 
@@ -72,6 +73,12 @@ export async function DELETE(request) {
       if (!removed.ok) return NextResponse.json({ error: "Not found" }, { status: 404 });
       await audit(ctx, "DELETE", `Removed variant "${target.slice(0, 80)}"`);
       return NextResponse.json({ ok: true, keysLeftForReview: removed.keysLeftForReview });
+    }
+    if (scope === "keyModel") {
+      const removed = await deleteKeyModelInjection(target);
+      if (!removed) return NextResponse.json({ error: "Not found" }, { status: 404 });
+      await audit(ctx, "DELETE", `Removed key+model injection ${target.slice(0, 120)}`);
+      return NextResponse.json({ ok: true });
     }
     const removed = await deletePromptInjection(scope, target);
     if (!removed && scope !== "global") return NextResponse.json({ error: "Not found" }, { status: 404 });

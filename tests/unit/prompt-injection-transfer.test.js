@@ -75,9 +75,10 @@ describe("parseImport", () => {
     expect(parseImport(bad).ok).toBe(false);
   });
 
-  it("refuses a missing, zero or non-numeric version, and a newer one with a useful message", () => {
+  it("refuses a missing, zero or non-numeric version, and one newer than it can read", () => {
     for (const v of [undefined, 0, "1", NaN, -1]) expect(parseImport({ kind: EXPORT_KIND, version: v }).ok).toBe(false);
-    const newer = parseImport(file({ version: EXPORT_VERSION + 1 }));
+    // Version 2 (the older "ultra" layout) IS readable; only something past that is refused.
+    const newer = parseImport({ kind: EXPORT_KIND, version: 3 });
     expect(newer.ok).toBe(false);
     expect(newer.error).toMatch(/newer version/i);
   });

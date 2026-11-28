@@ -1524,5 +1524,8 @@
   "Model or variant name": "Nama model atau variant",
   "Variant": "Variant",
   "Could not save the variant.": "Gagal menyimpan variant.",
-  "Could not delete the variant.": "Gagal menghapus variant."
+  "Could not delete the variant.": "Gagal menghapus variant.",
+  "One API key on one model": "Satu API key pada satu model",
+  "Added only when the chosen key calls the chosen model. Brought in from an older backup; it keeps working. New prompts belong in a variant.": "Ditambahkan hanya saat key terpilih memanggil model terpilih. Dibawa dari backup lama; tetap berfungsi. Prompt baru sebaiknya di variant.",
+  "Key + model": "Key + model"
 }

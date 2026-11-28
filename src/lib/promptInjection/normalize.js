@@ -12,6 +12,7 @@
 // the one that names the model: a variant (a custom name that serves one model WITH its prompt) or,
 // for older data, a model name.
 //
+//   keyModel - one API key AND one model name together (older data from the ultra layout).
 //   variant - a custom callable name backed by exactly one provider/model. Calling the variant serves
 //             that model with the prompt; calling the raw model serves it without, so the original model
 //             name is never disturbed. A variant may also lock sampling (temperature, top_p, max_tokens).
@@ -135,6 +136,19 @@ export function cleanInjectionMap(raw) {
   return out;
 }
 
+/** A map of apiKeyId -> (model -> injection). Older "ultra" data only. */
+export function cleanKeyModelMap(raw) {
+  const out = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  for (const [apiKeyId, perModel] of Object.entries(raw)) {
+    const key = typeof apiKeyId === "string" ? apiKeyId.trim() : "";
+    if (!key || key.length > MAX_TARGET_CHARS || key === "__proto__" || key === "constructor" || key === "prototype") continue;
+    const inner = cleanInjectionMap(perModel);
+    if (Object.keys(inner).length) out[key] = inner;
+  }
+  return out;
+}
+
 /** The whole stored configuration, normalised. */
 export function cleanConfig(raw) {
   const source = raw && typeof raw === "object" ? raw : {};
@@ -143,10 +157,11 @@ export function cleanConfig(raw) {
     byKey: cleanInjectionMap(source.byKey),
     byModel: cleanInjectionMap(source.byModel),
     byVariant: cleanVariantMap(source.byVariant),
+    byKeyModel: cleanKeyModelMap(source.byKeyModel),
   };
 }
 
-export const EMPTY_CONFIG = Object.freeze({ global: null, byKey: {}, byModel: {}, byVariant: {} });
+export const EMPTY_CONFIG = Object.freeze({ global: null, byKey: {}, byModel: {}, byVariant: {}, byKeyModel: {} });
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
@@ -181,6 +196,16 @@ export function resolveStack(config, { apiKeyId = null, modelNames = [] } = {}) 
       if (typeof name === "string" && name && hasOwn(cfg.byModel || {}, name)) {
         push("model", name, cfg.byModel[name]);
         break;
+      }
+    }
+    // One API key on one model (older data): only when a key is known and that key has a per-model map.
+    if (apiKeyId && hasOwn(cfg.byKeyModel || {}, apiKeyId)) {
+      const perModel = cfg.byKeyModel[apiKeyId];
+      for (const name of modelNames) {
+        if (typeof name === "string" && name && hasOwn(perModel, name)) {
+          push("keyModel", `${apiKeyId}::${name}`, perModel[name]);
+          break;
+        }
       }
     }
   }
