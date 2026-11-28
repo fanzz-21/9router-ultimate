@@ -12,13 +12,15 @@
 // Pure helpers, no DOM access at import time, so they unit-test in plain Node.
 
 export const ACCENT_STORAGE_KEY = "9r-accent";
-export const DEFAULT_ACCENT = "coral";
+// Coral is the original accent; "blue" is the default a fresh browser gets (no stored preference).
+export const ORIGINAL_ACCENT = "coral";
+export const DEFAULT_ACCENT = "blue";
 
 // Order is the order shown in the menu. Labels are plain colour names. Swatch is the light-mode primary,
 // only for the menu dot; the real colours are in CSS.
 export const ACCENTS = [
-  { id: "coral", label: "Coral", swatch: "#ff7657" },
   { id: "blue", label: "Blue", swatch: "#5294ff" },
+  { id: "coral", label: "Coral", swatch: "#ff7657" },
   { id: "green", label: "Green", swatch: "#05e17a" },
   { id: "orange", label: "Orange", swatch: "#ff7a05" },
   { id: "red", label: "Red", swatch: "#ff6164" },
