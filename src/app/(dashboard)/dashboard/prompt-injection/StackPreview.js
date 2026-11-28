@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { Badge, Card, Input, Select } from "@/shared/components";
 
-const SCOPE_LABEL = { global: "Everyone", key: "API key", variant: "Variant", model: "Model" };
+const SCOPE_LABEL = { global: "Everyone", key: "API key", variant: "Variant", model: "Model", keyModel: "Key + model" };
 const NO_KEY = "none";
 
 /**

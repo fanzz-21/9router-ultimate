@@ -181,6 +181,14 @@ export default function PromptInjectionClient() {
 
   const keyOptions = useMemo(() => keys.map((k) => ({ value: k.id, label: config?.byKey?.[k.id] ? `${k.name} (has injection)` : k.name })), [keys, config]);
   const modelNames = useMemo(() => Object.keys(config?.byModel || {}), [config]);
+  const keyModelRows = useMemo(() => {
+    const out = [];
+    for (const [kid, perModel] of Object.entries(config?.byKeyModel || {})) {
+      const keyName = keys.find((k) => k.id === kid)?.name || "Unknown key";
+      for (const [model, entry] of Object.entries(perModel || {})) out.push({ kid, keyName, model, entry });
+    }
+    return out;
+  }, [config, keys]);
   // Names a client can type as the model, for the preview's suggestions.
   const callableNames = useMemo(() => [...variants.map((v) => v.name), ...modelNames], [variants, modelNames]);
   const uses = (scope, target) => stats?.totals?.byTarget?.[`${scope}:${target}`] || 0;
@@ -269,7 +277,31 @@ export default function PromptInjectionClient() {
         </Card>
       )}
 
-      {(config.global || Object.keys(config.byKey || {}).length > 0 || modelNames.length > 0 || variants.length > 0) && (
+      {keyModelRows.length > 0 && (
+        <Card padding="md" className="gap-3">
+          <div className="flex items-start gap-3">
+            <span className="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">vpn_key</span>
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-text-main">One API key on one model</h2>
+              <p className="text-sm text-text-muted">
+                Added only when the chosen key calls the chosen model. Brought in from an older backup; it keeps working. New prompts belong in a variant.
+              </p>
+            </div>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {keyModelRows.map(({ kid, keyName, model, entry }) => (
+              <li key={`${kid}::${model}`} className="flex flex-wrap items-center gap-2 border-2 border-border bg-surface-2 px-3 py-2">
+                <span className="text-sm font-semibold text-text-main">{keyName}</span>
+                <span className="font-mono text-xs text-text-muted">{model}</span>
+                <span className="min-w-0 flex-1 break-words text-sm text-text-muted">{describe(entry)}{entry.enabled === false ? " (paused)" : ""}</span>
+                <Button size="sm" variant="outline" icon="delete" disabled={saving === `keyModel:${kid}::${model}`} aria-label={`Remove the injection for ${keyName} on ${model}`} onClick={() => remove("keyModel", `${kid}::${model}`)}>Remove</Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {(config.global || Object.keys(config.byKey || {}).length > 0 || modelNames.length > 0 || variants.length > 0 || keyModelRows.length > 0) && (
         <Card padding="md" className="gap-2">
           <h2 className="text-base font-semibold text-text-main">Active injections</h2>
           <ul className="flex flex-col gap-1 text-sm text-text-muted">
@@ -282,6 +314,9 @@ export default function PromptInjectionClient() {
             ))}
             {modelNames.map((name) => (
               <li key={name}><span className="font-semibold text-text-main">{name}</span> · {describe(config.byModel[name])}{config.byModel[name].enabled === false ? " (paused)" : ""}</li>
+            ))}
+            {keyModelRows.map(({ kid, keyName, model, entry }) => (
+              <li key={`km:${kid}::${model}`}><span className="font-semibold text-text-main">{keyName}</span> on {model} · {describe(entry)}{entry.enabled === false ? " (paused)" : ""}{usedText(uses("keyModel", `${kid}::${model}`))}</li>
             ))}
           </ul>
         </Card>

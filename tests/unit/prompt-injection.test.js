@@ -58,7 +58,7 @@ describe("cleanInjectionMap / cleanConfig", () => {
 
   it("tolerates garbage config", () => {
     for (const bad of [null, undefined, 4, "s", [], { byKey: [], byModel: "x" }]) {
-      expect(cleanConfig(bad)).toEqual({ global: null, byKey: {}, byModel: {}, byVariant: {} });
+      expect(cleanConfig(bad)).toEqual({ global: null, byKey: {}, byModel: {}, byVariant: {}, byKeyModel: {} });
     }
   });
 });

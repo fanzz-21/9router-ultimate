@@ -1,0 +1,22 @@
+{
+  "app": "9router-ultimate",
+  "kind": "prompt-injections",
+  "version": 2,
+  "global": { "mode": "single", "content": "Always answer in English.", "position": "append", "enabled": true, "name": null, "templateName": null, "turns": [], "updatedAt": "2026-11-20T00:00:00.000Z" },
+  "userPrompts": {
+    "key-id-from-another-instance": { "mode": "single", "content": "This key is for testing.", "position": "append", "enabled": true, "name": "Test key note", "turns": [] }
+  },
+  "variants": {
+    "pirate-glm": { "mode": "single", "content": "Start every reply with AHOY.", "position": "append", "enabled": true, "model": "dai/glm-5.3-flash", "sampling": { "temperature": 0.3, "max_tokens": 200 }, "comboId": null, "turns": [] },
+    "scripted-ds": { "mode": "chat", "content": "", "turns": [{ "role": "user", "content": "hi" }, { "role": "assistant", "content": "hello" }], "position": "append", "enabled": true, "model": "dai/deepseek-v4.1-flash", "comboId": null }
+  },
+  "prompts": {
+    "dai/qwen3.8-flash": { "mode": "single", "content": "Legacy per-model prompt.", "position": "prepend", "enabled": true, "name": null, "turns": [] }
+  },
+  "keyModelPrompts": {
+    "key-id-from-another-instance::dai/glm-5.3-flash": { "mode": "single", "content": "key+model combo prompt", "position": "append", "enabled": true }
+  },
+  "templates": [
+    { "id": "tpl-1", "name": "Friendly persona", "mode": "single", "content": "Be warm and concise.", "position": "append", "enabled": true, "turns": [] }
+  ]
+}
