@@ -255,3 +255,32 @@ describe("dark mode: components do not hard-code the light palette", () => {
     }
   });
 });
+
+describe("dark mode: tinted danger and success buttons keep readable text", () => {
+  const rule = (needle) => {
+    const m = dark.match(new RegExp(`html\\.neobrutalism\\.dark \\[class\\*="${needle}"\\]\\[class\\*="text-\\[#13120f\\]"\\]\\s*\\{\\s*color:\\s*(#[0-9a-f]{6})\\s*!important`, "i"));
+    return m ? m[1] : null;
+  };
+  const tint = (needle) => {
+    const m = dark.match(new RegExp(`\\[class\\*="${needle}"\\]\\s*\\{\\s*background-color:\\s*(#[0-9a-f]{6})\\s*!important`, "i"));
+    return m ? m[1] : null;
+  };
+
+  it("Button's variants really do write dark hex text and a bg-red-/bg-green- hover class (the premise of the fix)", () => {
+    const button = read("src/shared/components/Button.js");
+    expect(button).toMatch(/danger:\s*"[^"]*hover:bg-red-600[^"]*text-\[#13120f\]/);
+    expect(button).toMatch(/success:\s*"[^"]*hover:bg-green-400[^"]*text-\[#13120f\]/);
+  });
+
+  it.each([["bg-red-"], ["bg-green-"]])("text on a %s tinted button is light enough (AA 4.5:1)", (needle) => {
+    const text = rule(needle);
+    const bg = tint(needle);
+    expect(text, `no text rule for ${needle}`).toBeTruthy();
+    expect(bg, `no tint for ${needle}`).toBeTruthy();
+    expect(contrast(text, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("the light theme is left alone: it has no such override", () => {
+    expect(light).not.toContain('text-[#13120f]"]');
+  });
+});

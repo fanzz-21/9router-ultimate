@@ -90,6 +90,12 @@ html.neobrutalism.dark [class*="text-cyan-"] { color: #8fd9e8 !important; }
 html.neobrutalism.dark [class*="text-yellow-"],
 html.neobrutalism.dark [class*="text-amber-"] { color: #f6d27a !important; }
 
+/* Button's danger and success variants write their text as a fixed dark hex and their hover colour as
+   bg-red-600 / bg-green-400. The tint rules above match those hover classes too, so the button turns dark
+   red or dark green while keeping dark text (1.3:1). On a tinted background the text has to be light. */
+html.neobrutalism.dark [class*="bg-red-"][class*="text-[#13120f]"] { color: #ff9aa2 !important; }
+html.neobrutalism.dark [class*="bg-green-"][class*="text-[#13120f]"] { color: #c4e77a !important; }
+
 html.neobrutalism.dark textarea::placeholder { color: #a39b8a !important; }
 html.neobrutalism.dark thead th { background: var(--neo-sun) !important; color: var(--neo-on-accent) !important; box-shadow: 2px 2px 0 var(--neo-ink) !important; }
 html.neobrutalism.dark tbody tr:hover td { background: #34301f !important; }
