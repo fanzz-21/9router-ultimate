@@ -37,8 +37,15 @@ describe("theme: the site-wide mode is a password-session setting", () => {
 
   it("HeaderMenu does not expose a Theme option", () => {
     const menu = read("src/shared/components/HeaderMenu.js");
+    // The site-wide (server) theme mode stays out of the UI: no modal, no server setter, no API call.
     expect(menu).not.toContain("ThemeModal");
-    expect(menu).not.toContain('label="Theme"');
+    expect(menu).not.toContain("setServerTheme");
+    expect(menu).not.toContain("canChangeTheme");
+    expect(menu).not.toMatch(/\/api\/theme/);
+    expect(menu).not.toMatch(/state\.setTheme\b/);
+    // The Theme row is the per-browser visual theme (neobrutalism | unicorn), wired to the visual setter only.
+    expect(menu).toMatch(/state\s*=>\s*state\.setVisualTheme|\(state\)\s*=>\s*state\.setVisualTheme/);
+    expect(menu).toMatch(/onClick=\{\(\)\s*=>\s*setVisualTheme\(/);
   });
 
   it("the neobrutalism theme is locked without per-browser persistence", () => {
