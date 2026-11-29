@@ -13,9 +13,11 @@
  *    offset shadows, big radii and coloured accent blocks. Components are not forked.
  *  - Monochrome interface. Colour (peach #ffb38a, pink #ff84a0 -> #ffdaae) is reserved for numbers,
  *    progress bars, toggles and badges.
- *  - Headings use Faculty Glyphic (--font-faculty), loaded with next/font/google in
- *    src/app/layout.js. It is downloaded at build time and self-hosted by Next, so the browser
- *    never contacts Google. Georgia/serif is the fallback.
+ *  - Headings use Faculty Glyphic (--font-faculty), loaded with next/font/local in
+ *    src/app/layout.js from a woff2 committed in src/app/fonts, so it is served from our own origin
+ *    and the browser never contacts Google. Georgia/serif is the fallback. --font-faculty is defined
+ *    on <body> by next/font, so it must be read with var() on body or its descendants. Do not
+ *    re-export it as a custom property on <html>: that resolves to the invalid value.
  *
  * Palette: canvas #181818, sidebar #141414, card #1d1d1d (border #2a2a2a), lines #262626,
  * text #dfdfdf, muted #8c8c8c. Radius 3px (cards 4px).
@@ -33,7 +35,6 @@ html.neobrutalism.theme-unicorn.dark {
   --uni-text: #dfdfdf;
   --uni-muted: #8c8c8c;
   --uni-peach: #ffb38a;
-  --uni-heading: var(--font-faculty), Georgia, "Times New Roman", serif;
 
   --neo-paper: #181818;
   --neo-paper-deep: #1b1b1b;
@@ -129,7 +130,7 @@ html.neobrutalism.theme-unicorn.dark :focus-visible { outline-color: #8c8c8c; }
 html.neobrutalism.theme-unicorn.dark h1,
 html.neobrutalism.theme-unicorn.dark h2,
 html.neobrutalism.theme-unicorn.dark h3 {
-  font-family: var(--uni-heading);
+  font-family: var(--font-faculty), Georgia, "Times New Roman", serif;
   font-weight: 400;
   letter-spacing: -0.01em;
   color: #dfdfdf;
@@ -312,13 +313,24 @@ html.neobrutalism.theme-unicorn.dark .neo-sidebar [aria-current="page"] .materia
 html.neobrutalism.theme-unicorn.dark .neo-sidebar [aria-current="page"] > span:first-child {
   display: none !important;
 }
-html.neobrutalism.theme-unicorn.dark .neo-sidebar h1 { font-family: var(--uni-heading); }
+html.neobrutalism.theme-unicorn.dark .neo-sidebar h1 { font-family: var(--font-faculty), Georgia, "Times New Roman", serif; }
 
 /* ---- buttons --------------------------------------------------------------------------------- */
-html.neobrutalism.theme-unicorn.dark button:not(.neo-button) {
+html.neobrutalism.theme-unicorn.dark button:not(.neo-button):not([role="switch"]) {
   box-shadow: none;
   border-radius: 3px !important;
   font-weight: 500;
+}
+/* Switches keep their pill shape. The off track needs its own fill and edge: the default
+   surface-3 (#202020) on a #1d1d1d card is about 1.03:1. #3a3a3a with a #6b6b6b edge is above 3:1
+   against the card. */
+html.neobrutalism.theme-unicorn.dark button[role="switch"] {
+  border-radius: 9999px !important;
+  box-shadow: none;
+}
+html.neobrutalism.theme-unicorn.dark button[role="switch"][aria-checked="false"] {
+  background-color: #3a3a3a !important;
+  box-shadow: inset 0 0 0 1px #6b6b6b !important;
 }
 html.neobrutalism.theme-unicorn.dark button:not(:disabled):hover,
 html.neobrutalism.theme-unicorn.dark button:not(:disabled):active,

@@ -83,6 +83,34 @@ describe("unicorn.css wiring", () => {
     expect(css).toMatch(/var\(--font-faculty\)/);
     expect(() => readFileSync(resolve(root, "src/app/fonts/FacultyGlyphic-Regular.woff2"))).not.toThrow();
   });
+
+  it("never re-exports --font-faculty as a custom property (next/font defines it on <body>, not <html>)", () => {
+    // `--x: var(--font-faculty)` declared on html resolves where --font-faculty is undefined, so every
+    // heading silently falls back to the body font. Read it with var() inside a font-family on h1/h2/h3.
+    for (const r of all) {
+      expect(/--[\w-]+\s*:[^;]*var\(--font-faculty/.test(r.body), `custom property built on --font-faculty in: ${r.selector}`).toBe(false);
+    }
+    const headings = all.filter((r) => /(^|,|\s)(h1|h2|h3)\b/.test(r.selector) && /font-family/.test(r.body));
+    expect(headings.length).toBeGreaterThan(0);
+    for (const r of headings.filter((x) => /var\(--font-faculty/.test(x.body))) {
+      expect(r.body).toMatch(/font-family:\s*var\(--font-faculty\),\s*Georgia/);
+    }
+    expect(all.some((r) => /^html\.neobrutalism\.theme-unicorn\.dark h1/.test(r.selector) && /var\(--font-faculty\)/.test(r.body))).toBe(true);
+  });
+
+  it("switches keep a visible off track and their pill radius", () => {
+    const off = all.find((r) => r.selector === `${SCOPE} button[role="switch"][aria-checked="false"]`);
+    expect(off, "off-state switch rule").toBeTruthy();
+    const fill = off.body.match(/background-color:\s*(#[0-9a-f]{6})/i)[1];
+    const edge = off.body.match(/inset 0 0 0 1px (#[0-9a-f]{6})/i)[1];
+    expect(ratio(edge, tok("--uni-card")), "off switch edge vs card (non-text 3:1)").toBeGreaterThanOrEqual(3);
+    expect(ratio("#ffffff", fill), "white thumb vs off track").toBeGreaterThanOrEqual(1.5);
+    const pill = all.find((r) => r.selector === `${SCOPE} button[role="switch"]`);
+    expect(pill.body).toMatch(/border-radius:\s*9999px\s*!important/);
+    // the generic 3px button radius must not reach switches
+    const generic = all.find((r) => /button:not\(\.neo-button\)/.test(r.selector) && /border-radius:\s*3px/.test(r.body));
+    expect(generic.selector).toContain(':not([role="switch"])');
+  });
 });
 
 describe("unicorn tokens", () => {
@@ -186,6 +214,15 @@ describe("unicorn contrast (>= 4.5:1 for content text)", () => {
 });
 
 describe("default theme is untouched", () => {
+  // Commit-independent guard: the default theme's CSS must never mention the Unicorn theme.
+  for (const f of ["src/shared/styles/neobrutalism.css", "src/shared/styles/neobrutalism-dark.css"]) {
+    it(`${f} has no unicorn rules`, () => {
+      expect(read(f)).not.toMatch(/theme-unicorn|unicorn/i);
+    });
+  }
+
+  // Byte comparison against the parent branch, when that ref exists locally (it will not in a shallow
+  // CI checkout or after the branch is deleted). The check above is the one that always runs.
   const BASE = "feat/default-blue-light";
   let available = true;
   try { execFileSync("git", ["rev-parse", "--verify", `${BASE}^{commit}`], { cwd: root, stdio: "ignore" }); } catch { available = false; }
