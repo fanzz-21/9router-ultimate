@@ -1,0 +1,516 @@
+/*
+ * Unicorn theme (visual theme "unicorn", stored as 9r-theme=unicorn).
+ *
+ * Decisions worth knowing before editing:
+ *  - Dark only. The boot script (src/lib/theme/visualTheme.js) forces `dark` while this theme is
+ *    active, so the file only has to be correct on a dark canvas. <html> carries
+ *    `neobrutalism theme-unicorn dark` (plus an optional `accent-*` class that is kept but ignored).
+ *  - Every rule is scoped under `html.neobrutalism.theme-unicorn.dark`. That is one class more than
+ *    `html.neobrutalism.dark`, so these rules beat the neobrutalism files (including their
+ *    !important utility overrides and `html.neobrutalism.dark.accent-*`) without editing them. The
+ *    default theme is untouched: none of this applies without `theme-unicorn`.
+ *  - It re-points the existing --neo-* / --color-* tokens first, then neutralises the hard outlines,
+ *    offset shadows, big radii and coloured accent blocks. Components are not forked.
+ *  - Monochrome interface. Colour (peach #ffb38a, pink #ff84a0 -> #ffdaae) is reserved for numbers,
+ *    progress bars, toggles and badges.
+ *  - Headings use Faculty Glyphic (--font-faculty), loaded with next/font/local in
+ *    src/app/layout.js from a woff2 committed in src/app/fonts, so it is served from our own origin
+ *    and the browser never contacts Google. Georgia/serif is the fallback. --font-faculty is defined
+ *    on <body> by next/font, so it must be read with var() on body or its descendants. Do not
+ *    re-export it as a custom property on <html>: that resolves to the invalid value.
+ *
+ * Palette: canvas #181818, sidebar #141414, card #1d1d1d (border #2a2a2a), lines #262626,
+ * text #dfdfdf, muted #8c8c8c. Radius 3px (cards 4px).
+ */
+
+html.neobrutalism.theme-unicorn.dark {
+  color-scheme: dark;
+
+  --uni-canvas: #181818;
+  --uni-side: #141414;
+  --uni-card: #1d1d1d;
+  --uni-card-border: #2a2a2a;
+  --uni-raise: #242424;
+  --uni-raise-edge: #343434;
+  --uni-text: #dfdfdf;
+  --uni-muted: #8c8c8c;
+  --uni-peach: #ffb38a;
+
+  --neo-paper: #181818;
+  --neo-paper-deep: #1b1b1b;
+  --neo-white: #1d1d1d;
+  --color-sidebar: #141414;
+  --color-surface-2: #242424;
+  --color-surface-3: #202020;
+
+  --neo-ink: #dfdfdf;
+  --neo-line: #262626;
+  --neo-shadow: transparent;
+  --neo-on-accent: #dfdfdf;
+
+  /* The coloured accent blocks of the neobrutalism palette all collapse to greys. */
+  --neo-coral: #ffb38a;
+  --neo-lime: #242424;
+  --neo-lilac: #242424;
+  --neo-cyan: #8c8c8c;
+  --neo-sun: #242424;
+  --neo-rose: #242424;
+
+  --color-brand-50: #fff4ec;
+  --color-brand-100: #ffe6d4;
+  --color-brand-200: #ffd4b8;
+  --color-brand-300: #ffc3a0;
+  --color-brand-400: #ffb98f;
+  --color-brand-500: #ffb38a;
+  --color-brand-600: #ff84a0;
+  --color-brand-700: #d96f89;
+  --color-brand-800: #8f4a5b;
+  --color-brand-900: #4a2730;
+  --color-primary: #ffb38a;
+  --color-primary-hover: #ffdaae;
+
+  --color-border: #262626;
+  --color-border-subtle: #2a2a2a;
+  --color-border-hover: #3a3a3a;
+  --color-text: #dfdfdf;
+  --color-text-main: #dfdfdf;
+  --color-text-primary: #dfdfdf;
+  --color-text-muted: #8c8c8c;
+  --color-text-subtle: #8c8c8c;
+  --color-danger: #ff9aa2;
+  --color-success: #b5e08a;
+  --color-warning: #f0c36a;
+  --color-info: #8fd9e8;
+  --color-bg-hover: #242424;
+  --color-scrim: rgba(0, 0, 0, 0.72);
+
+  --r-chip: 3px;
+  --r-control: 3px;
+  --r-card: 4px;
+  --r-card-lg: 4px;
+  --radius-brand: 3px;
+  --radius-brand-lg: 4px;
+  --neo-card-stroke: 1px;
+  --neo-card-lift: 0px;
+  --edge-highlight: #262626;
+  --state-hover: #242424;
+  --state-press: #2a2a2a;
+  --shadow-soft: inset 0 1px 0 #262626;
+  --shadow-warm: inset 0 1px 0 #262626;
+  --shadow-elevated: inset 0 1px 0 #262626;
+  --shadow-elev: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --shadow-focus: 0 0 0 2px #8c8c8c;
+  --elev-1: inset 0 1px 0 #262626;
+  --elev-2: inset 0 1px 0 #262626;
+  --elev-3: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --elev-2-hover: inset 0 1px 0 #262626;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --tooltip-bg: #2a2a2a;
+  --tooltip-fg: #dfdfdf;
+  --tooltip-border: #343434;
+
+  font-family: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ---- canvas ----------------------------------------------------------------------------- */
+html.neobrutalism.theme-unicorn.dark body,
+html.neobrutalism.theme-unicorn.dark .dot-grid-bg {
+  background-color: #181818;
+  background-image: none !important;
+  color: #dfdfdf;
+}
+html.neobrutalism.theme-unicorn.dark ::selection {
+  color: #05060a !important;
+  background: #ffdaae;
+}
+html.neobrutalism.theme-unicorn.dark :focus-visible { outline-color: #8c8c8c; }
+
+/* ---- headings: serif, regular weight, no coloured label block ------------------------------ */
+html.neobrutalism.theme-unicorn.dark h1,
+html.neobrutalism.theme-unicorn.dark h2,
+html.neobrutalism.theme-unicorn.dark h3 {
+  font-family: var(--font-faculty), Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: #dfdfdf;
+}
+html.neobrutalism.theme-unicorn.dark main h1 {
+  display: block;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #dfdfdf !important;
+}
+
+/* ---- surfaces: flat, 1px border, inset top hairline, no offset shadow ------------------------ */
+html.neobrutalism.theme-unicorn.dark [class*="rounded-"]:not([class~="rounded-full"]),
+html.neobrutalism.theme-unicorn.dark .rounded:not(.rounded-full) { border-radius: 3px !important; }
+html.neobrutalism.theme-unicorn.dark .neo-panel,
+html.neobrutalism.theme-unicorn.dark .card-soft,
+html.neobrutalism.theme-unicorn.dark .card-elev,
+html.neobrutalism.theme-unicorn.dark [class*="bg-surface"][class*="border"]:not(input):not(select):not(textarea):not(button),
+html.neobrutalism.theme-unicorn.dark [class*="bg-bg-alt"][class*="border"],
+html.neobrutalism.theme-unicorn.dark [class*="bg-bg-subtle"][class*="border"],
+html.neobrutalism.theme-unicorn.dark .provider-directory-card {
+  background-color: #1d1d1d !important;
+  border: 1px solid #2a2a2a !important;
+  border-radius: 4px !important;
+  box-shadow: inset 0 1px 0 #262626 !important;
+}
+html.neobrutalism.theme-unicorn.dark .neo-inset {
+  background-color: #202020 !important;
+  border: 1px solid #2a2a2a !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 1px 0 #262626 !important;
+}
+html.neobrutalism.theme-unicorn.dark [role="dialog"],
+html.neobrutalism.theme-unicorn.dark dialog,
+html.neobrutalism.theme-unicorn.dark [role="menu"],
+html.neobrutalism.theme-unicorn.dark [role="listbox"] {
+  background-color: #1d1d1d !important;
+  border: 1px solid #2a2a2a !important;
+  border-radius: 4px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+}
+html.neobrutalism.theme-unicorn.dark [class*="shadow-"]:not([class~="shadow-none"]) {
+  box-shadow: inset 0 1px 0 #262626 !important;
+}
+html.neobrutalism.theme-unicorn.dark [class~="shadow-none"] { box-shadow: none !important; }
+html.neobrutalism.theme-unicorn.dark [class*="border-text-main"],
+html.neobrutalism.theme-unicorn.dark [class*="border-border"],
+html.neobrutalism.theme-unicorn.dark [class~="border-border"] { border-color: #2a2a2a !important; }
+html.neobrutalism.theme-unicorn.dark .border-2 { border-width: 1px; }
+html.neobrutalism.theme-unicorn.dark .border-b-2 { border-bottom-width: 1px; }
+html.neobrutalism.theme-unicorn.dark .border-t-2 { border-top-width: 1px; }
+html.neobrutalism.theme-unicorn.dark hr { border-color: #2a2a2a; opacity: 1; }
+html.neobrutalism.theme-unicorn.dark .provider-logo-frame {
+  border: 1px solid #2a2a2a;
+  background-color: #242424;
+  box-shadow: none;
+}
+html.neobrutalism.theme-unicorn.dark .provider-logo-frame img { filter: none; }
+@media (hover: hover) {
+  html.neobrutalism.theme-unicorn.dark .provider-directory-card:hover {
+    box-shadow: inset 0 1px 0 #343434 !important;
+    border-color: #3a3a3a !important;
+    transform: none;
+  }
+}
+html.neobrutalism.theme-unicorn.dark .provider-directory-card:active {
+  box-shadow: inset 0 1px 0 #262626 !important;
+  transform: none;
+}
+html.neobrutalism.theme-unicorn.dark .chrome-interactive:hover {
+  transform: none;
+  box-shadow: inset 0 1px 0 #343434 !important;
+  border-color: #3a3a3a !important;
+}
+html.neobrutalism.theme-unicorn.dark .chrome-interactive:active {
+  transform: none;
+  box-shadow: inset 0 1px 0 #262626 !important;
+}
+
+/* ---- tinted surfaces (semantic) --------------------------------------------------------------- */
+html.neobrutalism.theme-unicorn.dark [class*="bg-surface/"] { background-color: #1d1d1d !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-surface-2/"] { background-color: #242424 !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-surface-3/"] { background-color: #202020 !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-bg/"] { background-color: #1b1b1b !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-sidebar/"] { background-color: #141414 !important; }
+html.neobrutalism.theme-unicorn.dark [class~="bg-surface"] { background-color: #1d1d1d !important; }
+html.neobrutalism.theme-unicorn.dark [class~="bg-surface-2"] { background-color: #242424 !important; }
+html.neobrutalism.theme-unicorn.dark [class~="bg-surface-3"] { background-color: #202020 !important; }
+html.neobrutalism.theme-unicorn.dark [class~="bg-bg"] { background-color: #181818 !important; }
+html.neobrutalism.theme-unicorn.dark [class~="bg-bg-alt"],
+html.neobrutalism.theme-unicorn.dark [class~="bg-bg-subtle"] { background-color: #1b1b1b !important; }
+html.neobrutalism.theme-unicorn.dark [class~="bg-vibrancy"],
+html.neobrutalism.theme-unicorn.dark [class~="bg-sidebar"] { background-color: #141414 !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-brand-500/"],
+html.neobrutalism.theme-unicorn.dark [class*="bg-primary/"] { background-color: #2a211c !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-success/"],
+html.neobrutalism.theme-unicorn.dark [class*="bg-green-"] { background-color: #1f2a1a !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-danger/"],
+html.neobrutalism.theme-unicorn.dark [class*="bg-red-"] { background-color: #2e1a1d !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-info/"],
+html.neobrutalism.theme-unicorn.dark [class*="bg-blue-"],
+html.neobrutalism.theme-unicorn.dark [class*="bg-cyan-"] { background-color: #172a2e !important; }
+html.neobrutalism.theme-unicorn.dark [class*="text-danger"],
+html.neobrutalism.theme-unicorn.dark [class*="text-red-"] { color: #ff9aa2 !important; }
+html.neobrutalism.theme-unicorn.dark [class*="text-success"],
+html.neobrutalism.theme-unicorn.dark [class*="text-green-"] { color: #b5e08a !important; }
+html.neobrutalism.theme-unicorn.dark [class*="text-info"],
+html.neobrutalism.theme-unicorn.dark [class*="text-blue-"],
+html.neobrutalism.theme-unicorn.dark [class*="text-cyan-"] { color: #8fd9e8 !important; }
+html.neobrutalism.theme-unicorn.dark [class*="text-yellow-"],
+html.neobrutalism.theme-unicorn.dark [class*="text-amber-"] { color: #f0c36a !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-gradient-"],
+html.neobrutalism.theme-unicorn.dark [class*="from-green-"],
+html.neobrutalism.theme-unicorn.dark [class*="from-lime-"],
+html.neobrutalism.theme-unicorn.dark [class*="from-yellow-"],
+html.neobrutalism.theme-unicorn.dark [class*="from-amber-"],
+html.neobrutalism.theme-unicorn.dark [class*="from-blue-"],
+html.neobrutalism.theme-unicorn.dark [class*="from-cyan-"],
+html.neobrutalism.theme-unicorn.dark [class*="from-pink-"],
+html.neobrutalism.theme-unicorn.dark [class*="from-rose-"] {
+  background-color: #242424 !important;
+  color: #dfdfdf;
+}
+html.neobrutalism.theme-unicorn.dark [class*="bg-clip-text"] { color: #dfdfdf !important; }
+html.neobrutalism.theme-unicorn.dark .proxy-text-gradient {
+  color: #ffb38a !important;
+  -webkit-text-fill-color: #ffb38a !important;
+}
+
+/* ---- sidebar and top bar ------------------------------------------------------------------ */
+html.neobrutalism.theme-unicorn.dark .neo-topbar {
+  background: #181818 !important;
+  border-bottom: 1px solid #262626 !important;
+  box-shadow: none !important;
+}
+html.neobrutalism.theme-unicorn.dark .neo-sidebar {
+  background: #141414 !important;
+  border-color: #262626 !important;
+  border-right-width: 1px !important;
+  box-shadow: none !important;
+}
+html.neobrutalism.theme-unicorn.dark .neo-sidebar nav section { border-color: #262626 !important; }
+html.neobrutalism.theme-unicorn.dark .neo-sidebar nav section h2 {
+  color: #8c8c8c !important;
+  font-family: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600 !important;
+  letter-spacing: 0.12em;
+}
+html.neobrutalism.theme-unicorn.dark .neo-sidebar nav a:not([aria-current="page"]),
+html.neobrutalism.theme-unicorn.dark .neo-sidebar nav button {
+  border: 0 !important;
+  border-radius: 3px !important;
+  color: #8c8c8c !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html.neobrutalism.theme-unicorn.dark .neo-sidebar nav a:not([aria-current="page"]):hover,
+html.neobrutalism.theme-unicorn.dark .neo-sidebar nav button:hover {
+  background: #1f1f1f !important;
+  color: #dfdfdf !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html.neobrutalism.theme-unicorn.dark .neo-sidebar nav a:not([aria-current="page"]):hover .material-symbols-outlined,
+html.neobrutalism.theme-unicorn.dark .neo-sidebar nav button:hover .material-symbols-outlined { color: #dfdfdf !important; }
+html.neobrutalism.theme-unicorn.dark .neo-sidebar nav a[aria-current="page"],
+html.neobrutalism.theme-unicorn.dark .neo-sidebar nav [aria-current="page"],
+html.neobrutalism.theme-unicorn.dark .neo-sidebar [aria-current="page"] {
+  background: #242424 !important;
+  color: #dfdfdf !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+  box-shadow: inset 0 1px 0 #343434 !important;
+  font-weight: 500 !important;
+}
+html.neobrutalism.theme-unicorn.dark .neo-sidebar [aria-current="page"] .material-symbols-outlined { color: #dfdfdf !important; }
+html.neobrutalism.theme-unicorn.dark .neo-sidebar [aria-current="page"] > span:first-child {
+  display: none !important;
+}
+html.neobrutalism.theme-unicorn.dark .neo-sidebar h1 { font-family: var(--font-faculty), Georgia, "Times New Roman", serif; }
+
+/* ---- buttons --------------------------------------------------------------------------------- */
+html.neobrutalism.theme-unicorn.dark button:not(.neo-button):not([role="switch"]) {
+  box-shadow: none;
+  border-radius: 3px !important;
+  font-weight: 500;
+}
+/* Switches keep their pill shape. The off track needs its own fill and edge: the default
+   surface-3 (#202020) on a #1d1d1d card is about 1.03:1. #3a3a3a with a #6b6b6b edge is above 3:1
+   against the card. */
+html.neobrutalism.theme-unicorn.dark button[role="switch"] {
+  border-radius: 9999px !important;
+  box-shadow: none;
+}
+html.neobrutalism.theme-unicorn.dark button[role="switch"][aria-checked="false"] {
+  background-color: #3a3a3a !important;
+  box-shadow: inset 0 0 0 1px #6b6b6b !important;
+}
+html.neobrutalism.theme-unicorn.dark button:not(:disabled):hover,
+html.neobrutalism.theme-unicorn.dark button:not(:disabled):active,
+html.neobrutalism.theme-unicorn.dark .neo-button:not(:disabled):hover,
+html.neobrutalism.theme-unicorn.dark .neo-button:active:not(:disabled) {
+  transform: none;
+}
+html.neobrutalism.theme-unicorn.dark .neo-button {
+  border: 0 !important;
+  border-radius: 3px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0;
+  box-shadow: inset 0 1px 0 #343434 !important;
+  background-color: #242424;
+  color: #dfdfdf;
+}
+html.neobrutalism.theme-unicorn.dark .neo-button:not(:disabled):hover { box-shadow: inset 0 1px 0 #3d3d3d !important; background-color: #2a2a2a; }
+html.neobrutalism.theme-unicorn.dark .neo-button:disabled { box-shadow: none !important; background-color: #202020; color: #8c8c8c; }
+/* primary: cream gradient button */
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-brand-500"],
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-primary"] {
+  background-color: #fcfeff !important;
+  background-image: linear-gradient(rgba(44, 91, 140, 0.2), rgba(252, 254, 255, 0) 45%, rgba(255, 218, 174, 0.55));
+  color: #05060a !important;
+  -webkit-text-fill-color: #05060a;
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(255, 132, 158, 0.3), 0 1px 3px rgba(5, 6, 10, 0.12) !important;
+}
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-brand-500"]:not(:disabled):hover,
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-primary"]:not(:disabled):hover {
+  background-color: #fff !important;
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(255, 132, 158, 0.45), 0 1px 3px rgba(5, 6, 10, 0.12) !important;
+}
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-brand-500"]:disabled,
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-primary"]:disabled {
+  background-color: #202020 !important;
+  background-image: none;
+  color: #8c8c8c !important;
+  -webkit-text-fill-color: #8c8c8c;
+  box-shadow: none !important;
+}
+/* secondary / outline / ghost */
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-surface-2"] { background-color: #242424 !important; color: #dfdfdf; }
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-transparent"] { background-color: transparent !important; color: #dfdfdf; box-shadow: inset 0 0 0 1px #343434 !important; }
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-transparent"]:not(:disabled):hover { background-color: #242424 !important; }
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-white"] {
+  background-color: #fcfeff !important;
+  color: #05060a !important;
+}
+/* danger and success keep a readable tint */
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-danger"],
+html.neobrutalism.theme-unicorn.dark .neo-button[class*="bg-red-"] {
+  background-color: #3a1f23 !important;
+  color: #ff9aa2 !important;
+  box-shadow: inset 0 1px 0 #55292f !important;
+}
+html.neobrutalism.theme-unicorn.dark .neo-button[class~="bg-success"],
+html.neobrutalism.theme-unicorn.dark .neo-button[class*="bg-green-"] {
+  background-color: #22301b !important;
+  color: #b5e08a !important;
+  box-shadow: inset 0 1px 0 #34462a !important;
+}
+/* every other tinted action button already carries a semantic class; keep text readable */
+html.neobrutalism.theme-unicorn.dark button[class*="text-[#13120f]"]:not(.neo-button) { color: #05060a; }
+
+/* ---- form controls ----------------------------------------------------------------------------- */
+html.neobrutalism.theme-unicorn.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.neobrutalism.theme-unicorn.dark select,
+html.neobrutalism.theme-unicorn.dark textarea {
+  border: 1px solid #343434 !important;
+  border-radius: 3px !important;
+  background: #141414 !important;
+  color: #dfdfdf !important;
+  box-shadow: none !important;
+}
+html.neobrutalism.theme-unicorn.dark input::placeholder,
+html.neobrutalism.theme-unicorn.dark textarea::placeholder { color: #8c8c8c !important; opacity: 1; }
+html.neobrutalism.theme-unicorn.dark input:focus-visible,
+html.neobrutalism.theme-unicorn.dark select:focus-visible,
+html.neobrutalism.theme-unicorn.dark textarea:focus-visible,
+html.neobrutalism.theme-unicorn.dark .neo-field:focus-visible {
+  outline: 2px solid #8c8c8c !important;
+  outline-offset: 1px !important;
+  border-color: #5c5c5c !important;
+  box-shadow: none !important;
+}
+html.neobrutalism.theme-unicorn.dark input[type="checkbox"],
+html.neobrutalism.theme-unicorn.dark input[type="radio"] { accent-color: #ffb38a; border: 1px solid #343434; }
+html.neobrutalism.theme-unicorn.dark input[type="range"] { accent-color: #ffb38a; }
+html.neobrutalism.theme-unicorn.dark input:disabled,
+html.neobrutalism.theme-unicorn.dark select:disabled,
+html.neobrutalism.theme-unicorn.dark textarea:disabled {
+  background: #1b1b1b !important;
+  color: #8c8c8c !important;
+  box-shadow: none !important;
+}
+html.neobrutalism.theme-unicorn.dark select option { background: #1d1d1d; color: #dfdfdf; }
+
+/* ---- tables ----------------------------------------------------------------------------------- */
+html.neobrutalism.theme-unicorn.dark thead th {
+  background: #1b1b1b !important;
+  color: #8c8c8c !important;
+  border-block: 1px solid #2a2a2a !important;
+  box-shadow: none !important;
+  font-weight: 500 !important;
+}
+html.neobrutalism.theme-unicorn.dark tbody td { border-bottom: 1px solid #262626; }
+html.neobrutalism.theme-unicorn.dark tbody tr:hover td { background: #202020 !important; }
+
+/* ---- toasts, status, scrollbars ---------------------------------------------------------------- */
+html.neobrutalism.theme-unicorn.dark [role="alert"],
+html.neobrutalism.theme-unicorn.dark [role="status"] {
+  border: 1px solid #2a2a2a !important;
+  border-radius: 3px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45) !important;
+}
+html.neobrutalism.theme-unicorn.dark ::-webkit-scrollbar-thumb {
+  background: #343434;
+  border: 0;
+  border-radius: 2px;
+}
+html.neobrutalism.theme-unicorn.dark ::-webkit-scrollbar-thumb:hover { background: #4a4a4a; }
+
+/* ---- muted text never drops below #8c8c8c ------------------------------------------------------- */
+html.neobrutalism.theme-unicorn.dark .text-text-muted,
+html.neobrutalism.theme-unicorn.dark .text-text-subtle { color: #8c8c8c; }
+
+/* ---- hard-coded neobrutalism hex utilities (text-[#...], bg-[#...], border-[#...]) --------------- */
+html.neobrutalism.theme-unicorn.dark [class*="text-[#191817]"]:not([class~="bg-primary"]):not([class~="bg-brand-500"]),
+html.neobrutalism.theme-unicorn.dark [class*="text-[#39352f]"]:not([class~="bg-primary"]):not([class~="bg-brand-500"]),
+html.neobrutalism.theme-unicorn.dark [class*="text-[#13120f]"]:not(button):not([class~="bg-primary"]) { color: #dfdfdf !important; }
+html.neobrutalism.theme-unicorn.dark [class*="text-[#514c43]"],
+html.neobrutalism.theme-unicorn.dark [class*="text-[#c9c1b3]"],
+html.neobrutalism.theme-unicorn.dark [class*="text-[#eee4d2]"] { color: #8c8c8c !important; }
+html.neobrutalism.theme-unicorn.dark [class*="text-[#b83b26]"],
+html.neobrutalism.theme-unicorn.dark [class*="text-[#a73725]"],
+html.neobrutalism.theme-unicorn.dark [class*="text-[#8e1621]"] { color: #ff9aa2 !important; }
+html.neobrutalism.theme-unicorn.dark [class*="text-[#fffdf8]"]:not(button) { color: #dfdfdf !important; }
+html.neobrutalism.theme-unicorn.dark [class*="text-[#c8ee68]"],
+html.neobrutalism.theme-unicorn.dark [class*="text-[#c6b5ff]"],
+html.neobrutalism.theme-unicorn.dark [class*="text-[#83d8e8]"],
+html.neobrutalism.theme-unicorn.dark [class*="text-[#ff7657]"] { color: #ffb38a !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#ff7657]"]:not(button),
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#ffd45c]"]:not(button),
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#c8ee68]"]:not(button),
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#c6b5ff]"]:not(button),
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#83d8e8]"]:not(button),
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#ff8867]"]:not(button),
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#e9e2ff]"]:not(button) { background-color: #242424 !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#fffdf8]"],
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#f7f1e4]"],
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#eee4d2]"],
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#efe4d1]"] { background-color: #1d1d1d !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#fff1bf]"] { background-color: #242424 !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#d9f2f4]"] { background-color: #172a2e !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#ffe0e1]"],
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#ffe4df]"] { background-color: #2e1a1d !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#e7f3c9]"] { background-color: #1f2a1a !important; }
+html.neobrutalism.theme-unicorn.dark [class*="bg-[#191817]"] { background-color: #141414 !important; }
+html.neobrutalism.theme-unicorn.dark [class*="border-[#191817]"],
+html.neobrutalism.theme-unicorn.dark [class*="border-[#777064]"],
+html.neobrutalism.theme-unicorn.dark [class*="border-[#fffdf8]"] { border-color: #2a2a2a !important; }
+
+/* ---- primary-coloured actions and selected chips/tabs: same cream treatment as the Button ------ */
+html.neobrutalism.theme-unicorn.dark button:not([role="switch"])[class~="bg-primary"],
+html.neobrutalism.theme-unicorn.dark button:not([role="switch"])[class~="bg-brand-500"],
+html.neobrutalism.theme-unicorn.dark [class~="bg-primary"][class~="text-white"] {
+  background-color: #fcfeff !important;
+  background-image: linear-gradient(rgba(44, 91, 140, 0.2), rgba(252, 254, 255, 0) 45%, rgba(255, 218, 174, 0.55));
+  color: #05060a !important;
+  -webkit-text-fill-color: #05060a;
+  border-color: transparent !important;
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 0 rgba(255, 132, 158, 0.3), 0 1px 3px rgba(5, 6, 10, 0.12) !important;
+}
+html.neobrutalism.theme-unicorn.dark button:not([role="switch"])[class~="bg-primary"] *,
+html.neobrutalism.theme-unicorn.dark button:not([role="switch"])[class~="bg-brand-500"] * { color: inherit; }
+html.neobrutalism.theme-unicorn.dark button:not([role="switch"])[class~="bg-primary"]:disabled,
+html.neobrutalism.theme-unicorn.dark button:not([role="switch"])[class~="bg-brand-500"]:disabled {
+  background-color: #202020 !important;
+  background-image: none;
+  color: #8c8c8c !important;
+  -webkit-text-fill-color: #8c8c8c;
+  box-shadow: none !important;
+}

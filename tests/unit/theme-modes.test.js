@@ -134,6 +134,7 @@ describe("theme mode contract", () => {
     classes.clear();
     store.getState().setServerTheme();
     expect(classes.has("dark")).toBe(false);
-    expect(store.getState().colorMode).toBe("system");
+    // Nothing stored means the fresh-browser default, which is "light", not "follow the system".
+    expect(store.getState().colorMode).toBe("light");
   });
 });

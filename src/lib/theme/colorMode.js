@@ -9,9 +9,10 @@
 export const COLOR_MODE_STORAGE_KEY = "9r-color-mode";
 export const COLOR_MODES = ["system", "light", "dark"];
 
-/** Normalise anything stored or typed into a valid mode. Unknown values mean "system". */
+/** Normalise anything stored or typed into a valid mode. Unknown or unset values mean "light"
+ * (the default a fresh browser gets). "system" is still honoured when the user picks it. */
 export function normalizeColorMode(value) {
-  return COLOR_MODES.includes(value) ? value : "system";
+  return COLOR_MODES.includes(value) ? value : "light";
 }
 
 /**
@@ -50,7 +51,7 @@ export function readStoredColorMode(storage) {
   try {
     return normalizeColorMode(storage?.getItem(COLOR_MODE_STORAGE_KEY));
   } catch {
-    return "system";
+    return "light";
   }
 }
 
@@ -68,4 +69,4 @@ export function writeStoredColorMode(storage, mode) {
  * flash of the light theme on every load. It is plain ES5 on purpose and mirrors
  * resolveColorMode(); a unit test executes this exact string against both implementations.
  */
-export const COLOR_MODE_BOOT_SCRIPT = `(function(){var r=document.documentElement;var m="system";try{m=localStorage.getItem("${COLOR_MODE_STORAGE_KEY}")||"system"}catch(e){}var d=m==="dark"||(m!=="light"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);r.classList.remove("glass","brutalist");r.classList.add("neobrutalism");r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light";})();`;
+export const COLOR_MODE_BOOT_SCRIPT = `(function(){var r=document.documentElement;var m="light";try{m=localStorage.getItem("${COLOR_MODE_STORAGE_KEY}")||"light"}catch(e){}var d=m==="dark"||(m==="system"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches);r.classList.remove("glass","brutalist");r.classList.add("neobrutalism");r.classList.toggle("dark",d);r.style.colorScheme=d?"dark":"light";})();`;

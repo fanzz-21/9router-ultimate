@@ -33,8 +33,8 @@ describe("accent helpers", () => {
   });
 
   it("the default accent carries no class; every other one carries accent-<id>", () => {
-    expect(accentClass("coral")).toBe("");
-    expect(accentClass("blue")).toBe("accent-blue");
+    expect(accentClass("blue")).toBe("");
+    expect(accentClass("coral")).toBe("accent-coral");
     expect(accentClass("nonsense")).toBe("");
   });
 
@@ -75,20 +75,20 @@ describe("accent boot script (before first paint)", () => {
 
   it("adds accent-<id> for a stored variant and nothing for the default", () => {
     for (const id of variants) expect(run(id)).toContain(`accent-${id}`);
-    expect(run("coral").some((c) => c.startsWith("accent-"))).toBe(false);
+    expect(run("blue").some((c) => c.startsWith("accent-"))).toBe(false);
     expect(run(null).some((c) => c.startsWith("accent-"))).toBe(false);
     expect(run("garbage").some((c) => c.startsWith("accent-"))).toBe(false);
   });
 
   it("keeps neobrutalism and dark, and never stacks two accent classes", () => {
-    const out = run("blue", { existing: ["accent-green"] });
+    const out = run("coral", { existing: ["accent-green"] });
     expect(out).toContain("neobrutalism");
     expect(out).toContain("dark");
-    expect(out.filter((c) => c.startsWith("accent-"))).toEqual(["accent-blue"]);
+    expect(out.filter((c) => c.startsWith("accent-"))).toEqual(["accent-coral"]);
   });
 
   it("switching to the default removes a previous accent class", () => {
-    expect(run("coral", { existing: ["accent-red"] }).some((c) => c.startsWith("accent-"))).toBe(false);
+    expect(run("blue", { existing: ["accent-red"] }).some((c) => c.startsWith("accent-"))).toBe(false);
   });
 
   it("does not throw when storage is blocked", () => {

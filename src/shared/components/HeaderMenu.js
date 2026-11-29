@@ -8,6 +8,7 @@ import { useSessionStore } from "@/store/sessionStore";
 import useThemeStore from "@/store/themeStore";
 import { describeColorMode } from "@/lib/theme/colorMode";
 import { ACCENTS } from "@/lib/theme/accent";
+import { VISUAL_THEMES, isForcedDark } from "@/lib/theme/visualTheme";
 
 function MenuItem({ icon, label, onClick, trailing, danger }) {
   return (
@@ -51,6 +52,10 @@ export default function HeaderMenu({ onLogout }) {
   const colorModeItem = describeColorMode(colorMode);
   const accent = useThemeStore((state) => state.accent);
   const setAccent = useThemeStore((state) => state.setAccent);
+  const visualTheme = useThemeStore((state) => state.visualTheme);
+  const setVisualTheme = useThemeStore((state) => state.setVisualTheme);
+  // A dark-only theme (Unicorn) has no light mode and no accent colours, so those controls step aside.
+  const darkOnly = isForcedDark(visualTheme);
 
   const handleShutdown = async () => {
     setIsShuttingDown(true);
@@ -90,33 +95,66 @@ export default function HeaderMenu({ onLogout }) {
 
         {isOpen && (
           <div className="absolute right-0 top-full mt-2 w-60 bg-surface border border-border-subtle rounded-xl shadow-[var(--shadow-elev)] z-50 slide-in-top overflow-hidden py-1">
-            <MenuItem
-              icon={colorModeItem.icon}
-              label={colorModeItem.label}
-              trailing={<span className="text-xs text-text-muted">{colorModeItem.hint}</span>}
-              onClick={toggleColorMode}
-            />
-            <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+            <div className="px-4 py-2.5">
               <span className="flex items-center gap-3 text-sm text-text-main">
-                <span className="material-symbols-outlined text-[20px] text-text-muted" aria-hidden="true">palette</span>
-                Accent
+                <span className="material-symbols-outlined text-[20px] text-text-muted" aria-hidden="true">auto_fix_high</span>
+                Theme
               </span>
-              <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Accent colour">
-                {ACCENTS.map((a) => (
+              <div className="mt-2 grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Theme">
+                {VISUAL_THEMES.map((t) => (
                   <button
-                    key={a.id}
+                    key={t.id}
                     type="button"
                     role="radio"
-                    aria-checked={accent === a.id}
-                    aria-label={a.label}
-                    title={a.label}
-                    onClick={() => setAccent(a.id)}
-                    className={`size-5 rounded-full border-2 ${accent === a.id ? "border-text-main" : "border-border-subtle"}`}
-                    style={{ backgroundColor: a.swatch }}
-                  />
+                    aria-checked={visualTheme === t.id}
+                    onClick={() => setVisualTheme(t.id)}
+                    className={`min-h-11 sm:min-h-8 px-2 rounded-lg border-2 text-xs font-semibold transition-colors ${
+                      visualTheme === t.id
+                        ? "border-text-main bg-surface-2 text-text-main"
+                        : "border-border-subtle text-text-muted hover:bg-surface-2"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
                 ))}
               </div>
             </div>
+            {darkOnly ? (
+              <div className="flex items-center gap-3 px-4 py-2.5 text-sm text-text-muted">
+                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">dark_mode</span>
+                <span className="flex-1 text-left">Unicorn is dark only</span>
+              </div>
+            ) : (
+              <>
+                <MenuItem
+                  icon={colorModeItem.icon}
+                  label={colorModeItem.label}
+                  trailing={<span className="text-xs text-text-muted">{colorModeItem.hint}</span>}
+                  onClick={toggleColorMode}
+                />
+                <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+                  <span className="flex items-center gap-3 text-sm text-text-main">
+                    <span className="material-symbols-outlined text-[20px] text-text-muted" aria-hidden="true">palette</span>
+                    Accent
+                  </span>
+                  <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Accent colour">
+                    {ACCENTS.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={accent === a.id}
+                        aria-label={a.label}
+                        title={a.label}
+                        onClick={() => setAccent(a.id)}
+                        className={`size-5 rounded-full border-2 ${accent === a.id ? "border-text-main" : "border-border-subtle"}`}
+                        style={{ backgroundColor: a.swatch }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
             <MenuItem
               icon="history_toggle_off"
               label="Change Log"

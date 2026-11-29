@@ -13,12 +13,12 @@ import {
 } from "../../src/lib/theme/colorMode.js";
 
 describe("colour mode helpers", () => {
-  it("normalises unknown values to system", () => {
+  it("normalises unknown or unset values to light (the fresh-browser default), but keeps system when chosen", () => {
     expect(normalizeColorMode("dark")).toBe("dark");
     expect(normalizeColorMode("light")).toBe("light");
     expect(normalizeColorMode("system")).toBe("system");
     for (const bad of [undefined, null, "", "Dark", "glass", 3, {}]) {
-      expect(normalizeColorMode(bad)).toBe("system");
+      expect(normalizeColorMode(bad)).toBe("light");
     }
   });
 
@@ -27,14 +27,14 @@ describe("colour mode helpers", () => {
     expect(resolveColorMode("system", false)).toBe("light");
     expect(resolveColorMode("dark", false)).toBe("dark");
     expect(resolveColorMode("light", true)).toBe("light");
-    expect(resolveColorMode("garbage", true)).toBe("dark");
+    expect(resolveColorMode("garbage", true)).toBe("light");
   });
 
   it("cycles light -> dark -> system -> light", () => {
     expect(nextColorMode("light")).toBe("dark");
     expect(nextColorMode("dark")).toBe("system");
     expect(nextColorMode("system")).toBe("light");
-    expect(nextColorMode(undefined)).toBe("light");
+    expect(nextColorMode(undefined)).toBe("dark"); // unset normalises to light, so next is dark
     // every mode is reachable and the cycle has no dead end
     let m = "light";
     const seen = new Set();
@@ -50,9 +50,9 @@ describe("colour mode helpers", () => {
 
   it("survives storage that throws", () => {
     const broken = { getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); } };
-    expect(readStoredColorMode(broken)).toBe("system");
+    expect(readStoredColorMode(broken)).toBe("light");
     expect(writeStoredColorMode(broken, "dark")).toBe(false);
-    expect(readStoredColorMode(undefined)).toBe("system");
+    expect(readStoredColorMode(undefined)).toBe("light");
   });
 
   it("round-trips through storage and never writes an invalid value", () => {
@@ -61,7 +61,7 @@ describe("colour mode helpers", () => {
     expect(writeStoredColorMode(storage, "dark")).toBe(true);
     expect(readStoredColorMode(storage)).toBe("dark");
     writeStoredColorMode(storage, "neon");
-    expect(data.get(COLOR_MODE_STORAGE_KEY)).toBe("system");
+    expect(data.get(COLOR_MODE_STORAGE_KEY)).toBe("light");
   });
 });
 
@@ -109,7 +109,8 @@ describe("boot script (runs before first paint)", () => {
 
   it("does not throw when storage is blocked or matchMedia is missing", () => {
     expect(() => run(null, true, { storageThrows: true })).not.toThrow();
-    expect(run(null, true, { storageThrows: true }).dark).toBe(true);
+    // Blocked storage means no stored preference, so the default (light) applies, not the OS preference.
+    expect(run(null, true, { storageThrows: true }).dark).toBe(false);
     expect(run(null, true, { hasMatchMedia: false }).dark).toBe(false);
   });
 
