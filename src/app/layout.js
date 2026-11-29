@@ -8,6 +8,7 @@ import { initConsoleLogCapture } from "@/lib/consoleLogBuffer";
 import { RuntimeI18nProvider } from "@/i18n/RuntimeI18nProvider";
 import { COLOR_MODE_BOOT_SCRIPT } from "@/lib/theme/colorMode";
 import { ACCENT_BOOT_SCRIPT } from "@/lib/theme/accent";
+import { VISUAL_THEME_BOOT_SCRIPT } from "@/lib/theme/visualTheme";
 
 // Hook console immediately at module load time (server-side only, runs once)
 initConsoleLogCapture();
@@ -43,6 +44,8 @@ export default function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: COLOR_MODE_BOOT_SCRIPT }} />
         {/* Apply the saved accent colour before first paint, same reason as the mode above. */}
         <script dangerouslySetInnerHTML={{ __html: ACCENT_BOOT_SCRIPT }} />
+        {/* Apply the saved visual theme last: a dark-only theme (Unicorn) forces dark over the mode above. */}
+        <script dangerouslySetInnerHTML={{ __html: VISUAL_THEME_BOOT_SCRIPT }} />
         <script
           dangerouslySetInnerHTML={{
             /* Reveal icon glyphs once the icon font is usable. document.fonts.ready
