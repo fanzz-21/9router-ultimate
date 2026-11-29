@@ -1,4 +1,5 @@
 import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { GoogleAnalytics } from "@next/third-parties/google";
 import "./globals.css";
 import { ThemeProvider } from "@/shared/components/ThemeProvider";
@@ -16,6 +17,18 @@ initConsoleLogCapture();
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+});
+
+// Heading face of the Unicorn theme (Faculty Glyphic, SIL OFL 1.1, by Faculty Glyphic Project Authors).
+// Next 14.2's next/font/google catalogue does not list it, so the woff2 ships in src/app/fonts and
+// next/font/local serves it from our own origin. Either way the browser never contacts Google.
+const facultyGlyphic = localFont({
+  src: "./fonts/FacultyGlyphic-Regular.woff2",
+  weight: "400",
+  style: "normal",
+  variable: "--font-faculty",
+  display: "swap",
+  fallback: ["Georgia", "serif"],
 });
 
 export const metadata = {
@@ -57,7 +70,7 @@ export default function RootLayout({ children }) {
           }}
         />
       </head>
-      <body className={`${inter.variable} font-sans antialiased`}>
+      <body className={`${inter.variable} ${facultyGlyphic.variable} font-sans antialiased`}>
         <ThemeProvider>
           <RuntimeI18nProvider>
             {children}
