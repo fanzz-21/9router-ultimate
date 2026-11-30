@@ -71,14 +71,17 @@ export function dedupeLabels(pairs) {
 /**
  * Label for a provider id, never the id itself.
  *
- * `node` and `connection` are the records carrying a user-chosen name; the
- * static registry entry is next; a compatible id that reached all the way here
- * is named by its family plus a short disambiguator. A non-compatible id we know
- * nothing about is returned unchanged, because a plain alias like `deepseek` is
- * already a label.
+ * `node` is the provider node record carrying the name the user gave the
+ * provider; the static registry entry is next; a compatible id that reached all
+ * the way here is named by its family. A non-compatible id we know nothing
+ * about is returned unchanged, because a plain alias like `deepseek` is already
+ * a label.
+ *
+ * A connection is deliberately not a source: its `name` is the name of an
+ * account under the provider (`acc-work-1`), not of the provider.
  */
-export function resolveProviderName(providerId, { node, connection, registry } = {}) {
-  const chosen = node?.name || connection?.name || registry?.name;
+export function resolveProviderName(providerId, { node, registry } = {}) {
+  const chosen = node?.name || registry?.name;
   if (chosen && chosen !== providerId) return chosen;
   return humanizeCompatId(providerId) || chosen || "";
 }

@@ -2,10 +2,20 @@ import { defineConfig } from "vitest/config";
 import { resolve } from "path";
 import os from "node:os";
 import { fileURLToPath } from "url";
+import * as vite from "vite";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
+// The dashboard components are JSX inside .js files (Next.js compiles them that
+// way). Only the few render tests import them, so only that folder is parsed as
+// JSX. Vite 8 compiles with oxc, Vite 7 and older with esbuild.
+const DASHBOARD_JS = /src\/app\/\(dashboard\)\/.*\.js$/;
+const jsxInDashboard = vite.rolldownVersion
+  ? { oxc: { include: DASHBOARD_JS, exclude: /node_modules/, lang: "jsx", jsx: { runtime: "automatic" } } }
+  : { esbuild: { include: DASHBOARD_JS, exclude: /node_modules/, loader: "jsx", jsx: "automatic" } };
+
 export default defineConfig({
+  ...jsxInDashboard,
   test: {
     environment: "node",
     globals: true,
