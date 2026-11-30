@@ -215,6 +215,8 @@ export default function ModelSelectModal({
   const [searchQuery, setSearchQuery] = useState("");
   const [combos, setCombos] = useState([]);
   const [providerNodes, setProviderNodes] = useState([]);
+  // Custom provider groups are named after their node, so they wait for the node list.
+  const [providerNodesLoaded, setProviderNodesLoaded] = useState(false);
   const [customModels, setCustomModels] = useState([]);
   const [disabledModels, setDisabledModels] = useState({});
    const [studioModels, setStudioModels] = useState([]);
@@ -294,6 +296,8 @@ export default function ModelSelectModal({
     } catch (error) {
       console.error("Error fetching provider nodes:", error);
       setProviderNodes([]);
+    } finally {
+      setProviderNodesLoaded(true);
     }
   };
 
@@ -505,10 +509,14 @@ export default function ModelSelectModal({
       } else if (isCustomProvider) {
         // Custom (openai/anthropic-compatible) providers are LLM-only - skip for typed media kinds
         if (kindFilter && TYPED_KINDS.has(kindFilter)) return;
+        // The group is named after its node, so it opens once the node list is in.
+        // Before that the only name at hand is a generic family label (or an
+        // account name), which would flash as the heading and then change.
+        if (!providerNodesLoaded) return;
         // Find connection object to get prefix synchronously without waiting for providerNodes fetch
         const connection = filteredActiveProviders.find(p => p.provider === providerId) || effectiveConnections.find(p => p.provider === providerId);
         const matchedNode = providerNodes.find(node => node.id === providerId);
-        const displayName = resolveProviderName(providerId, { node: matchedNode, connection, registry: providerInfo });
+        const displayName = resolveProviderName(providerId, { node: matchedNode, registry: providerInfo });
         const nodePrefix = connection?.providerSpecificData?.prefix || matchedNode?.prefix || providerId;
 
         // Aliases are stored using the raw providerId as key (e.g. "openai-compatible-chat-<uuid>/glm-4.7"),
@@ -775,7 +783,7 @@ export default function ModelSelectModal({
       });
     }
     return groups;
-  }, [filteredActiveProviders, modelAliases, allProviders, providerNodes, customModels, disabledModels, kindFilter, activeProviders, cursorModels, clineModels, clinepassModels, studioModels, showStudioTargets, allowedModelPatterns]);
+  }, [filteredActiveProviders, modelAliases, allProviders, providerNodes, providerNodesLoaded, customModels, disabledModels, kindFilter, activeProviders, cursorModels, clineModels, clinepassModels, studioModels, showStudioTargets, allowedModelPatterns]);
 
   // Parse search query into structured query (regex, positive tokens, negative tokens)
   const parsedQuery = useMemo(() => parseSearchQuery(searchQuery), [searchQuery]);

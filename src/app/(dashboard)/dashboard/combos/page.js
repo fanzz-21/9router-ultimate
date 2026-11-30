@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -10,6 +10,8 @@ import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import { useModelCaps } from "@/shared/hooks/useModelCaps";
 import { aggregateComboCapabilities } from "open-sse/providers/capabilities.js";
 import { invalidateModelCaps } from "@/shared/hooks/useModelCaps";
+import { AI_PROVIDERS } from "@/shared/constants/providers";
+import { buildProviderLabelIndex, describeComboModel, formatComboModel } from "@/shared/utils/comboModelLabel";
 
 // Validate combo name: only a-z, A-Z, 0-9, -, _
 const VALID_NAME_REGEX = /^[a-zA-Z0-9_.\-]+$/;
@@ -59,9 +61,12 @@ export default function CombosPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingCombo, setEditingCombo] = useState(null);
   const [activeProviders, setActiveProviders] = useState([]);
+  const [providerNodes, setProviderNodes] = useState([]);
   const [comboStrategies, setComboStrategies] = useState({});
   const [capacityAdapter, setCapacityAdapter] = useState(EMPTY_CAPACITY_ADAPTER);
   const { getCaps } = useModelCaps();
+  // Combo members are stored as `<prefix or node id>/<model>`; the screens show the provider node's name instead.
+  const providerIndex = useMemo(() => buildProviderLabelIndex({ providerNodes, builtIns: AI_PROVIDERS }), [providerNodes]);
   const [confirmState, setConfirmState] = useState(null);
   const [presetLoading, setPresetLoading] = useState(null); // "cursor" | "claude" | null
   const [selectedIds, setSelectedIds] = useState([]);
@@ -162,14 +167,18 @@ export default function CombosPage() {
 
   const fetchData = async () => {
     try {
-      const [combosRes, providersRes, settingsRes] = await Promise.all([
+      const [combosRes, providersRes, settingsRes, nodesRes] = await Promise.all([
         fetch("/api/combos"),
         fetch("/api/providers"),
         fetch("/api/settings"),
+        // Only used to label members; a failure leaves the raw stored values showing.
+        fetch("/api/provider-nodes").catch(() => null),
       ]);
       const combosData = await combosRes.json();
       const providersData = await providersRes.json();
       const settingsData = settingsRes.ok ? await settingsRes.json() : {};
+      const nodesData = nodesRes?.ok ? await nodesRes.json().catch(() => ({})) : {};
+      setProviderNodes(Array.isArray(nodesData.nodes) ? nodesData.nodes : []);
 
       // Only LLM combos here - webSearch/webFetch combos belong to media-providers/web
       if (combosRes.ok) setCombos((combosData.combos || []).filter(c => !c.kind || c.kind === "llm"));
@@ -534,6 +543,7 @@ export default function CombosPage() {
                   getCaps={getCaps}
                   comboByName={comboByName}
                   activeProviders={activeProviders}
+                  providerIndex={providerIndex}
                   copied={copied}
                   onCopy={copy}
                   onEdit={() => setEditingCombo(combo)}
@@ -556,6 +566,7 @@ export default function CombosPage() {
         capacityAdapter={capacityAdapter}
         onChange={handleSetCapacityAdapter}
         activeProviders={activeProviders}
+        providerIndex={providerIndex}
         getCaps={getCaps}
       />
       </div>
@@ -569,6 +580,7 @@ export default function CombosPage() {
           onClose={() => setShowCreateModal(false)}
           onSave={handleCreate}
           activeProviders={activeProviders}
+          providerIndex={providerIndex}
           getCaps={getCaps}
         />
       )}
@@ -581,6 +593,7 @@ export default function CombosPage() {
           onClose={() => setEditingCombo(null)}
           onSave={(data) => handleUpdate(editingCombo.id, data)}
           activeProviders={activeProviders}
+          providerIndex={providerIndex}
           getCaps={getCaps}
         />
       )}
@@ -609,7 +622,26 @@ const fmtK = (n) => {
   return `${Math.round(n / 1000)}k`;
 };
 
-function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], copied, onCopy, onEdit, onDelete, strategy = {}, onSetStrategy, selected = false, onToggleSelect }) {
+// Model name plus a chip with the provider node's name. The stored value stays
+// in the tooltip so the raw `prefix/model` is still one hover away.
+function ModelLabel({ value, providerIndex, className = "" }) {
+  const { modelName, providerLabel } = describeComboModel(value, providerIndex);
+  return (
+    <span className={`inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 ${className}`} title={value}>
+      <span className="min-w-0 max-w-full break-words">{modelName}</span>
+      {providerLabel && (
+        <span
+          data-testid="combo-provider-label"
+          className="max-w-[9rem] shrink-0 truncate rounded border border-border-subtle bg-surface px-1 font-sans text-[10px] font-medium leading-4 text-primary"
+        >
+          {providerLabel}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], providerIndex, copied, onCopy, onEdit, onDelete, strategy = {}, onSetStrategy, selected = false, onToggleSelect }) {
   const [showJudgeSelect, setShowJudgeSelect] = useState(false);
   const current = strategy.fallbackStrategy || "fallback";
   const judge = strategy.judgeModel || "";
@@ -644,8 +676,8 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
                     ? aggregateComboCapabilities(comboByName[model], comboByName, getCaps)
                     : getCaps?.(model);
                   return (
-                    <code key={index} className="inline-flex items-center gap-1 rounded bg-surface-2 border border-border-subtle px-1.5 py-0.5 font-mono text-xs text-text-muted">
-                      <span>{model}</span>
+                    <code key={index} className="inline-flex max-w-full items-center gap-1 rounded bg-surface-2 border border-border-subtle px-1.5 py-0.5 font-mono text-xs text-text-muted">
+                      <ModelLabel value={model} providerIndex={providerIndex} />
                       <span className="opacity-70" title={`${Number(memberCaps?.contextWindow || 0).toLocaleString()} tokens`}>
                         {fmtK(memberCaps?.contextWindow)}
                       </span>
@@ -680,7 +712,7 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
                   title="Pick the model that fuses panel answers"
                 >
                   <span className="material-symbols-outlined text-[13px]">rule</span>
-                  <span className="truncate">{judge || `Auto - ${combo.models[0] || "first model"}`}</span>
+                  <span className="truncate">{judge ? formatComboModel(judge, providerIndex) : `Auto - ${combo.models[0] ? formatComboModel(combo.models[0], providerIndex) : "first model"}`}</span>
                 </button>
                 {judge && (
                   <button
@@ -755,7 +787,7 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], cop
   );
 }
 
-function CapacityAdapterSection({ capacityAdapter, onChange, activeProviders, getCaps }) {
+function CapacityAdapterSection({ capacityAdapter, onChange, activeProviders, providerIndex, getCaps }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -774,6 +806,7 @@ function CapacityAdapterSection({ capacityAdapter, onChange, activeProviders, ge
             entry={capacityAdapter[cap.key] || EMPTY_CAP_ENTRY}
             onChange={(entry) => onChange({ ...capacityAdapter, [cap.key]: entry })}
             activeProviders={activeProviders}
+            providerIndex={providerIndex}
             getCaps={getCaps}
           />
         ))}
@@ -782,7 +815,7 @@ function CapacityAdapterSection({ capacityAdapter, onChange, activeProviders, ge
   );
 }
 
-function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) {
+function CapacityAdapterCap({ cap, entry, onChange, activeProviders, providerIndex, getCaps }) {
   const [showModelSelect, setShowModelSelect] = useState(false);
   const { enabled, roundRobin, models } = entry;
 
@@ -882,7 +915,7 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
                   </td>
                   <td className="px-3 py-2 text-text-main">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="truncate">{model}</span>
+                      <ModelLabel value={model} providerIndex={providerIndex} />
                       <CapacityBadges caps={getCaps?.(model)} />
                       {model === DEFAULT_FALLBACK_MODEL && (
                         <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 font-sans text-[10px] font-medium text-success">
@@ -960,7 +993,7 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, getCaps }) 
   );
 }
 
-function ModelItem({ id, index, model, isFirst, isLast, context, onEdit, onMoveUp, onMoveDown, onRemove }) {
+function ModelItem({ id, index, model, providerIndex, isFirst, isLast, context, onEdit, onMoveUp, onMoveDown, onRemove }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useSortable({ id });
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -1018,11 +1051,11 @@ function ModelItem({ id, index, model, isFirst, isLast, context, onEdit, onMoveU
         />
       ) : (
         <div
-          className="min-w-0 flex-1 cursor-text truncate rounded px-1.5 py-0.5 font-mono text-xs text-text-main hover:bg-surface-2"
+          className="flex min-w-0 flex-1 cursor-text items-center rounded px-1.5 py-0.5 font-mono text-xs text-text-main hover:bg-surface-2"
           onClick={() => setEditing(true)}
           title="Click to edit"
         >
-          {model}
+          <ModelLabel value={model} providerIndex={providerIndex} className="w-full" />
         </div>
       )}
 
@@ -1064,7 +1097,7 @@ function ModelItem({ id, index, model, isFirst, isLast, context, onEdit, onMoveU
   );
 }
 
-function ComboFormModal({ isOpen, combo, onClose, onSave, activeProviders, kindFilter = null, getCaps = null }) {
+function ComboFormModal({ isOpen, combo, onClose, onSave, activeProviders, providerIndex, kindFilter = null, getCaps = null }) {
   // Initialize state with combo values - key prop on parent handles reset on remount
   const [name, setName] = useState(combo?.name || "");
   const [models, setModels] = useState(combo?.models || []);
@@ -1219,6 +1252,7 @@ function ComboFormModal({ isOpen, combo, onClose, onSave, activeProviders, kindF
                       id={uid}
                       index={index}
                       model={model}
+                      providerIndex={providerIndex}
                       isFirst={index === 0}
                       isLast={index === modelItems.length - 1}
                       context={getCaps?.(model)?.contextWindow}
