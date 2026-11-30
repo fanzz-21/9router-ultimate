@@ -97,6 +97,9 @@ export default function ImportModelsModal({
     }
   }, []);
 
+  // One load per opening. Every caller opens the picker from a button that
+  // only exists once a connection is known, so no second effect is needed to
+  // wait for one (it would fire a duplicate request on the first open).
   useEffect(() => {
     if (!isOpen) return undefined;
     setQuery("");
@@ -108,11 +111,6 @@ export default function ImportModelsModal({
     loadList();
     return () => abortRef.current?.abort();
   }, [isOpen, loadList]);
-
-  // The picker opened before any connection was known: load once one arrives.
-  useEffect(() => {
-    if (isOpen && connectionId && phase === "idle") loadList();
-  }, [isOpen, connectionId, phase, loadList]);
 
   useEffect(() => {
     setLimit(IMPORT_PAGE_SIZE);

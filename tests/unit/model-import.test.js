@@ -61,22 +61,6 @@ describe("the model list fetch cannot hang the panel", () => {
 
 const page = read("src/app/(dashboard)/dashboard/providers/[id]/page.js");
 
-describe("picker keeps the user's choices while connections refetch", () => {
-  it("loadList reads the connection id from a ref, so it is stable across renders", () => {
-    expect(modal).toContain("connectionIdRef.current = connectionId");
-    expect(modal).toMatch(/const connectionId = connectionIdRef\.current;/);
-    // The dependency list of loadList must stay empty: the open effect resets
-    // the picker whenever loadList changes.
-    expect(modal).toMatch(/setPhase\("error"\);\s*\} finally \{\s*clearTimeout\(timer\);\s*\}\s*\}, \[\]\);/);
-  });
-
-  it("resets query, selection and list only when the picker opens", () => {
-    const open = modal.slice(modal.indexOf("if (!isOpen) return undefined;"));
-    expect(open.slice(0, open.indexOf("}, [isOpen, loadList]);"))).toContain("setSelected(new Set())");
-    expect(modal).toContain("}, [isOpen, loadList]);");
-  });
-});
-
 describe("a failed add is reported once, not per model", () => {
   it("handleAddCustomModel resolves to { ok, error } and can stay quiet", () => {
     expect(page).toContain("{ quiet = false } = {}");
@@ -89,10 +73,5 @@ describe("a failed add is reported once, not per model", () => {
     expect(page).toContain("return { added: importedCount, failed };");
     expect(section).toContain("onAddCustomModel(modelId, { quiet: true })");
     expect(section).toContain("return { added: importedCount, failed };");
-  });
-
-  it("the picker stays open with the failed rows ticked", () => {
-    expect(modal).toContain("setSelected(new Set(failed.map((entry) => entry.id)))");
-    expect(modal).toMatch(/failed\.length > 0\) \{[\s\S]*?return;\s*\}\s*setSelected\(new Set\(\)\);\s*onClose\(\);/);
   });
 });

@@ -9,6 +9,7 @@ import {
   cleanErrorText,
   describeTestFailure,
   formatTestError,
+  keepTokensForModel,
   redactSecrets,
   runModelTest,
   sanitizeTestResult,
@@ -288,5 +289,96 @@ describe("collectConnectionSecrets", () => {
     expect(collectConnectionSecrets(null)).toEqual([]);
     expect(collectConnectionSecrets({})).toEqual([]);
     expect(collectConnectionSecrets({ providerSpecificData: "x" })).toEqual([]);
+  });
+});
+
+describe("redactSecrets second review fixes", () => {
+  it("removes every pair of an unquoted cookie header", () => {
+    const out = redactSecrets("HTTP 401: cookie: a=b; c=d; session=xyz987 rejected");
+    expect(out).not.toMatch(/a=b|c=d|xyz987/);
+    expect(out).toContain("rejected");
+  });
+
+  it("removes every pair of a Set-Cookie style header before the next field", () => {
+    const out = redactSecrets("Cookie: sid=abc123;theme=dark, next field ok");
+    expect(out).not.toMatch(/abc123|theme=dark/);
+    expect(out).toContain("next field ok");
+  });
+
+  it("keeps ordinary numbers after the word token", () => {
+    expect(redactSecrets("invalid token: 401 unauthorized")).toBe("invalid token: 401 unauthorized");
+    expect(redactSecrets("token: 4096 exceeded")).toBe("token: 4096 exceeded");
+  });
+
+  it("still removes a short credential with digits after token", () => {
+    expect(redactSecrets("token: abcd1234")).not.toContain("abcd1234");
+  });
+
+  it("keeps the plain word after secret and password", () => {
+    expect(redactSecrets("secret: not set")).toBe("secret: not set");
+    expect(redactSecrets("password: required")).toBe("password: required");
+  });
+
+  it("still removes a real value after secret and password", () => {
+    expect(redactSecrets("password: hunter2")).not.toContain("hunter2");
+    expect(redactSecrets("client_secret: abcdef")).not.toContain("abcdef");
+    expect(redactSecrets("secret=not")).not.toContain("not");
+    expect(redactSecrets('"secret": "not"')).not.toContain("not");
+  });
+
+  it("keeps the id of the tested model while still removing other long keys", () => {
+    const id = "Qwen3Coder480BA35BInstructFP8Turbo12";
+    const key = "abcdefghij1234567890abcdefghij1234567890";
+    expect(redactSecrets(`model ${id} not found`)).not.toContain(id);
+    const out = redactSecrets(`model ${id} not found, key ${key}`, [], { keep: keepTokensForModel(`xc/${id}`) });
+    expect(out).toContain(id);
+    expect(out).not.toContain(key);
+  });
+});
+
+describe("keepTokensForModel", () => {
+  it("returns only the path segments that look like a key", () => {
+    expect(keepTokensForModel("xc/Qwen3Coder480BA35BInstructFP8Turbo12")).toEqual(["Qwen3Coder480BA35BInstructFP8Turbo12"]);
+    expect(keepTokensForModel("xc/gpt-4o")).toEqual([]);
+    expect(keepTokensForModel(undefined)).toEqual([]);
+  });
+});
+
+describe("keeping the model id through every pass", () => {
+  const id = "Qwen3Coder480BA35BInstructFP8Turbo12";
+
+  it("sanitizeTestResult keeps it when told to", () => {
+    const result = { ok: false, status: 404, error: `HTTP 404: model ${id} not found` };
+    expect(sanitizeTestResult(result, [], { keep: [id] }).error).toContain(id);
+    expect(sanitizeTestResult(result, []).error).not.toContain(id);
+  });
+
+  it("runModelTest keeps it in the stored result and in the page hint", async () => {
+    const fetchImpl = vi.fn(async () => ({
+      json: async () => ({ ok: false, status: 404, error: `HTTP 404: model ${id} not found` }),
+      status: 404,
+    }));
+    const result = await runModelTest({ model: `xc/${id}` }, fetchImpl);
+    expect(result.message).toContain(id);
+    expect(result.keep).toEqual([id]);
+    expect(describeTestFailure(result)).toContain(id);
+  });
+});
+
+describe("collectConnectionSecrets skips addresses and timestamps", () => {
+  it("ignores url, endpoint and expiry fields that match a credential name", () => {
+    const secrets = collectConnectionSecrets({
+      providerSpecificData: {
+        tokenEndpoint: "https://auth.example.com/oauth/token",
+        tokenUrl: "tokenurl-looking-value",
+        copilotTokenExpiresAt: "2026-01-01T00:00:00Z",
+        sessionExpiry: "later-than-now",
+        tokenIssuedAt: "yesterday-ish",
+        authUrl: "https://example.com/auth",
+        webSessionToken: "wst-real-value",
+        apiKeyHeader: "https://not-a-key.example.com",
+      },
+    });
+    expect(secrets).toEqual(["wst-real-value"]);
   });
 });

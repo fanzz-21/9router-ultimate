@@ -87,6 +87,13 @@ describe("POST /api/models/test redaction", () => {
     expect(json.error).toContain("not a secret value");
   });
 
+  it("keeps the id of the tested model when it looks like a key", async () => {
+    const id = "Qwen3Coder480BA35BInstructFP8Turbo12";
+    mocks.pingModelByKind.mockResolvedValue({ ok: false, status: 404, error: `HTTP 404: model ${id} not found` });
+    const { json } = await call({ model: `xc/${id}` });
+    expect(json.error).toContain(id);
+  });
+
   it("keeps the 400 for a missing model", async () => {
     const { res, json } = await call({});
     expect(res.status).toBe(400);

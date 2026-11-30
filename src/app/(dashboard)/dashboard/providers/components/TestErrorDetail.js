@@ -18,6 +18,7 @@ export default function TestErrorDetail({ detail, className = "" }) {
     error: detail.message,
     latencyMs: detail.latencyMs,
     stage: detail.stage,
+    keep: detail.keep,
   });
   const text = expanded ? info.full : info.message;
   const head = info.httpStatus ? `HTTP ${info.httpStatus}${text ? ": " : ""}` : "";
@@ -58,6 +59,7 @@ TestErrorDetail.propTypes = {
     httpStatus: PropTypes.number,
     stage: PropTypes.string,
     latencyMs: PropTypes.number,
+    keep: PropTypes.arrayOf(PropTypes.string),
   }),
   className: PropTypes.string,
 };

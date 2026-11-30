@@ -41,7 +41,7 @@ export function buildProviderLabelIndex({ providerNodes = [], builtIns = {} } = 
     if (!entry || !entry.name) continue;
     const keys = [entry.id, entry.alias, ...(Array.isArray(entry.aliases) ? entry.aliases : [])];
     for (const key of keys) {
-      if (typeof key === "string" && key) builtInByKey.set(key.toLowerCase(), entry.name);
+      if (typeof key === "string" && key) builtInByKey.set(key, entry.name);
     }
   }
 
@@ -76,11 +76,12 @@ export function describeComboModel(value, index) {
   // Same order as the router (src/sse/services/model.js): a built-in provider
   // id or alias always wins over a user-defined node prefix, which is only
   // tried for heads that are not reserved. A raw node id is never reserved.
+  // Lookups are exact: the router does not fold case, so `KR/m` is not Kiro.
   const nodeById = index?.nodeById?.get(head);
   if (nodeById) {
     return { modelName, providerLabel: nodeLabel(nodeById), providerKind: "node", raw };
   }
-  const builtIn = index?.builtInByKey?.get(head.toLowerCase());
+  const builtIn = index?.builtInByKey?.get(head);
   if (builtIn) {
     return { modelName, providerLabel: builtIn, providerKind: "builtin", raw };
   }

@@ -44,6 +44,13 @@ describe("describeComboModel", () => {
     expect(describeComboModel("Cpx/m", index).providerLabel).toBe("");
   });
 
+  it("matches a built-in alias exactly, like the router (KR/m does not route to Kiro)", () => {
+    expect(describeComboModel("KR/m", index)).toMatchObject({ providerLabel: "", providerKind: "none" });
+    expect(describeComboModel("Kiro/m", index).providerLabel).toBe("");
+    expect(describeComboModel("kr/m", index).providerLabel).toBe("Kiro");
+    expect(describeComboModel("kiro/m", index).providerLabel).toBe("Kiro");
+  });
+
   it("lets a built-in id or alias win over a node that reuses it, as routing does", () => {
     const idx = buildProviderLabelIndex({
       providerNodes: [{ id: "openai-compatible-chat-clash", name: "my kiro", prefix: "kr" }],

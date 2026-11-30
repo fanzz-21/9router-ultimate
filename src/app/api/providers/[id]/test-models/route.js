@@ -6,6 +6,8 @@ import { getProviderModels, PROVIDER_ID_TO_ALIAS } from "open-sse/config/provide
 import { isOpenAICompatibleProvider, isAnthropicCompatibleProvider } from "@/shared/constants/providers";
 import { UPDATER_CONFIG } from "@/shared/constants/config";
 import { pingModelByKind, WEB_COOKIE_PROVIDERS } from "@/app/api/models/test/ping";
+import { collectKnownSecrets } from "@/app/api/models/test/knownSecrets";
+import { sanitizeTestResult, keepTokensForModel } from "@/shared/utils/testErrorFormat";
 
 /**
  * POST /api/providers/[id]/test-models
@@ -68,7 +70,13 @@ export async function POST(request, { params }) {
       }
     }
 
-    return NextResponse.json({ provider: providerId, connectionId: id, results });
+    // The probe hands back up to 4000 characters of raw upstream text per
+    // failed model. Redact and cap it here, as /api/models/test does, so an
+    // upstream that echoes a header or key never leaves the process.
+    const secrets = results.some((entry) => !entry.ok) ? await collectKnownSecrets() : [];
+    const safeResults = results.map((entry) => (entry.ok ? entry : sanitizeTestResult(entry, secrets, { keep: keepTokensForModel(entry.modelId) })));
+
+    return NextResponse.json({ provider: providerId, connectionId: id, results: safeResults });
   } catch (error) {
     console.log("Error testing models:", error);
     return NextResponse.json({ error: "Test failed" }, { status: 500 });

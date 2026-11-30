@@ -1,5 +1,14 @@
 // Pure helpers for showing a failed model test.
 //
+// What redaction guarantees: every exact credential the dashboard knows about
+// (connection keys, cookies, the router's own API keys) is removed wherever it
+// appears, and so is anything that matches a known credential shape (Bearer
+// tokens, sk-/ghp_-style prefixes, JWTs, URL userinfo, quoted or short
+// "name: value" pairs, long hex runs). A credential the dashboard does not
+// know and that has no recognisable shape, for example a multi-word unquoted
+// value after "api_key:" or a bare lowercase hyphenated key, cannot be told
+// apart from ordinary text, so only the exact list protects it.
+//
 // Used by the /api/models/test route (server) and by the provider model rows
 // (client). The route redacts and trims every error string before it leaves
 // the process, and the client runs the same pass again before rendering, so a
@@ -46,12 +55,34 @@ const NAMED_VALUE_TAIL =
   String.raw`(\\?["']?\s*[:=]\s*)(?:(\\?["'])[^\n]{0,500}?\3|((?:Bearer|Basic)\s+)?(["']?)([^"'\s,;&}\\]+))`;
 const RE_NAMED_VALUE = new RegExp(String.raw`\b(${SECRET_NAMES})` + NAMED_VALUE_TAIL, "gi");
 const RE_AMBIGUOUS_VALUE = new RegExp(String.raw`\b(${AMBIGUOUS_NAMES})` + NAMED_VALUE_TAIL, "gi");
+// An unquoted cookie header: every "; name=value" pair up to the end of the
+// header, not just the first one.
+const RE_COOKIE_VALUE =
+  /\b(cookie)(\s*[:=]\s*)(?![\\"'])[^\s;,"']+(?:;\s*[^\s;,"'=]+=[^\s;,"']*)*/gi;
+// Plain words that follow a credential name in an explanation ("secret: not
+// set", "password: required") and carry no credential.
+const PLAIN_VALUE_WORDS = new Set([
+  "not", "none", "null", "nil", "undefined", "missing", "required", "invalid", "empty", "unset",
+  "expired", "true", "false", "rejected", "denied", "incorrect", "wrong", "provided", "configured",
+]);
 const RE_QUERY_KEY = /([?&](?:key|sig|signature)=)[^&\s"']+/gi;
 const RE_PREFIXED_KEY =
   /\b(?:sk|pk|rk|key|gsk|xai|hf|ghp|gho|ghs|glpat|nvapi|pplx|fw|r8)[-_][A-Za-z0-9][A-Za-z0-9_-]{9,}/gi;
 const RE_GOOGLE_KEY = /\bAIza[0-9A-Za-z_-]{30,}/g;
 const RE_JWT = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g;
 const RE_LONG_TOKEN = /[A-Za-z0-9+_=-]{32,}/g;
+
+/**
+ * Long tokens that must survive redaction: the id of the model that was
+ * tested. A 35 character id such as "Qwen3Coder480BA35BInstructFP8Turbo12"
+ * has the shape of a key, but the message that names it is the cause the user
+ * is looking for. Returns the path segments of `model` that are long enough to
+ * be mistaken for a key.
+ */
+export function keepTokensForModel(model) {
+  if (typeof model !== "string") return [];
+  return model.split("/").filter((part) => part.length >= 32);
+}
 
 function looksLikeSecretToken(token) {
   if (!/\d/.test(token)) return false;
@@ -68,7 +99,8 @@ function looksLikeSecretToken(token) {
  * own API key); values shorter than 4 chars are ignored to avoid wrecking the
  * message.
  */
-export function redactSecrets(text, secrets = []) {
+export function redactSecrets(text, secrets = [], { keep = [] } = {}) {
+  const keepSet = new Set(Array.isArray(keep) ? keep : []);
   if (text === null || text === undefined) return "";
   let out = typeof text === "string" ? text : String(text);
 
@@ -80,14 +112,18 @@ export function redactSecrets(text, secrets = []) {
 
   out = out.replace(RE_URL_CREDENTIALS, `$1${REDACTED}@`);
   out = out.replace(RE_BEARER, `$1 ${REDACTED}`);
-  out = out.replace(RE_NAMED_VALUE, (match, name, sep, quote, scheme, stray) => (
-    `${name}${sep}${quote ? `${quote}${REDACTED}${quote}` : `${stray || ""}${REDACTED}`}`
-  ));
+  out = out.replace(RE_COOKIE_VALUE, `$1$2${REDACTED}`);
+  out = out.replace(RE_NAMED_VALUE, (match, name, sep, quote, scheme, stray, value) => {
+    if (!quote && !scheme && !sep.includes("=") && PLAIN_VALUE_WORDS.has(String(value).toLowerCase())) return match;
+    return `${name}${sep}${quote ? `${quote}${REDACTED}${quote}` : `${stray || ""}${REDACTED}`}`;
+  });
   out = out.replace(RE_AMBIGUOUS_VALUE, (match, name, sep, quote, scheme, stray, value) => {
     // Quoted values, name=value pairs and "Authorization: Bearer x" are always
-    // credentials. A bare "token: expired" is only one when the value is
-    // credential-shaped (has a digit or is long).
-    const credential = quote || scheme || sep.includes("=") || value === REDACTED || value.length >= 20 || /\d/.test(value);
+    // credentials. A bare "token: expired" or "token: 4096 exceeded" is only
+    // one when the value is credential-shaped (long, or 8+ characters with a
+    // digit).
+    const credential = quote || scheme || sep.includes("=") || value === REDACTED || value.length >= 20
+      || (value.length >= 8 && /\d/.test(value));
     if (!credential) return match;
     return `${name}${sep}${quote ? `${quote}${REDACTED}${quote}` : `${stray || ""}${REDACTED}`}`;
   });
@@ -95,11 +131,17 @@ export function redactSecrets(text, secrets = []) {
   out = out.replace(RE_JWT, REDACTED);
   out = out.replace(RE_GOOGLE_KEY, REDACTED);
   out = out.replace(RE_PREFIXED_KEY, REDACTED);
-  out = out.replace(RE_LONG_TOKEN, (token) => (looksLikeSecretToken(token) ? REDACTED : token));
+  out = out.replace(RE_LONG_TOKEN, (token) => (!keepSet.has(token) && looksLikeSecretToken(token) ? REDACTED : token));
   return out;
 }
 
 const CREDENTIAL_FIELD = /token|secret|cookie|session|password|passwd|credential|bearer|api[_-]?key|private[_-]?key|key$/i;
+// Fields that match CREDENTIAL_FIELD by name but hold an address or a time
+// (`tokenEndpoint`, `copilotTokenExpiresAt`), not a secret. Masking them would
+// erase ordinary URLs from error messages.
+const NON_SECRET_FIELD = /(?:url|uri|endpoint|expires\w*|expiry\w*|type|kind|mode)$/i;
+const NON_SECRET_FIELD_CASED = /[a-z]At$/;
+const URL_VALUE = /^[a-z][a-z0-9+.-]*:\/\//i;
 
 /**
  * Credential strings stored on one provider connection: the well-known fields
@@ -117,7 +159,13 @@ export function collectConnectionSecrets(conn) {
     if (!node || typeof node !== "object" || depth > 3) return;
     for (const [name, value] of Object.entries(node)) {
       if (typeof value === "string") {
-        if (value && CREDENTIAL_FIELD.test(name)) values.add(value);
+        if (
+          value
+          && CREDENTIAL_FIELD.test(name)
+          && !NON_SECRET_FIELD.test(name)
+          && !NON_SECRET_FIELD_CASED.test(name)
+          && !URL_VALUE.test(value)
+        ) values.add(value);
       } else if (value && typeof value === "object") {
         walk(value, depth + 1);
       }
@@ -151,8 +199,8 @@ export function truncateError(text, max = ERROR_PREVIEW_CHARS) {
 }
 
 /** Clean, redact and cap a raw error string (default cap is the 1000 char full view). */
-export function sanitizeErrorText(text, { secrets = [], max = ERROR_FULL_CHARS } = {}) {
-  return truncateError(redactSecrets(cleanErrorText(text), secrets), max);
+export function sanitizeErrorText(text, { secrets = [], max = ERROR_FULL_CHARS, keep = [] } = {}) {
+  return truncateError(redactSecrets(cleanErrorText(text), secrets, { keep }), max);
 }
 
 /** Map a status code and message to a stage name. */
@@ -193,11 +241,11 @@ function toLatency(value) {
  * `message` is the preview (about 300 chars), `full` the expandable text
  * (about 1000 chars), `truncated` is true when `full` is longer than `message`.
  */
-export function formatTestError({ status, error, latencyMs, stage, secrets = [] } = {}) {
+export function formatTestError({ status, error, latencyMs, stage, secrets = [], keep = [] } = {}) {
   const { httpStatus: prefixed, rest } = splitHttpPrefix(error);
   const code = Number(status);
   const httpStatus = Number.isFinite(code) && code >= 100 && code <= 599 ? code : prefixed;
-  const full = sanitizeErrorText(rest, { secrets, max: ERROR_FULL_CHARS });
+  const full = sanitizeErrorText(rest, { secrets, max: ERROR_FULL_CHARS, keep });
   const message = truncateError(full, ERROR_PREVIEW_CHARS);
   const resolvedStage = TEST_STAGE_LABELS[stage]
     ? stage
@@ -218,7 +266,7 @@ export function formatTestError({ status, error, latencyMs, stage, secrets = [] 
  * rows keep: { status: "ok" | "error", message, httpStatus, stage, latencyMs }.
  * `message` holds the safe full text (<= 1000 chars); rows show a preview.
  */
-export function buildModelTestResult(data) {
+export function buildModelTestResult(data, { keep = [] } = {}) {
   const body = data && typeof data === "object" ? data : {};
   const latencyMs = toLatency(body.latencyMs);
   if (body.ok) {
@@ -229,6 +277,7 @@ export function buildModelTestResult(data) {
     error: body.error || "Model not reachable",
     latencyMs,
     stage: body.stage,
+    keep,
   });
   return {
     status: "error",
@@ -236,6 +285,9 @@ export function buildModelTestResult(data) {
     httpStatus: info.httpStatus,
     stage: info.stage,
     latencyMs: info.latencyMs,
+    // Later passes (the page hint, the inline detail) redact again and need
+    // the same exemption.
+    ...(keep.length > 0 ? { keep } : {}),
   };
 }
 
@@ -255,7 +307,7 @@ export function buildTransportFailure(error, { responseStatus } = {}) {
 /** One line for the page-level hint: "HTTP 401: message" (safe text only). */
 export function describeTestFailure(result) {
   if (!result || result.status !== "error") return "";
-  const text = sanitizeErrorText(result.message, { max: ERROR_FULL_CHARS });
+  const text = sanitizeErrorText(result.message, { max: ERROR_FULL_CHARS, keep: result.keep });
   if (result.httpStatus) return text ? `HTTP ${result.httpStatus}: ${text}` : `HTTP ${result.httpStatus}`;
   return text || getStageLabel(result.stage);
 }
@@ -284,7 +336,7 @@ export async function runModelTest(body, fetchImpl = globalThis.fetch) {
       { responseStatus: res.status },
     );
   }
-  return buildModelTestResult(data);
+  return buildModelTestResult(data, { keep: keepTokensForModel(body?.model) });
 }
 
 /**
@@ -292,9 +344,9 @@ export async function runModelTest(body, fetchImpl = globalThis.fetch) {
  * are; failing ones get a cleaned, redacted, capped `error` string and a
  * `stage` so clients can label the failure without re-parsing it.
  */
-export function sanitizeTestResult(result, secrets = []) {
+export function sanitizeTestResult(result, secrets = [], { keep = [] } = {}) {
   if (!result || typeof result !== "object" || result.ok) return result;
-  const error = sanitizeErrorText(result.error || "Model not reachable", { secrets, max: ERROR_FULL_CHARS });
+  const error = sanitizeErrorText(result.error || "Model not reachable", { secrets, max: ERROR_FULL_CHARS, keep });
   const { httpStatus } = splitHttpPrefix(error);
   const status = Number(result.status) > 0 ? Number(result.status) : httpStatus;
   return { ...result, error, stage: classifyTestError({ status, error }) };
