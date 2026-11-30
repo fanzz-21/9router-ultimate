@@ -1,7 +1,8 @@
 import PropTypes from "prop-types";
 import { CapacityBadges, ModelTierBadge } from "@/shared/components";
+import TestErrorDetail from "../components/TestErrorDetail";
 
-export default function ModelRow({ model, fullModel, alias, copied, onCopy, testStatus, isCustom, isFree, onDeleteAlias, onTest, isTesting, onDisable, caps, thinkingSuffix }) {
+export default function ModelRow({ model, fullModel, alias, copied, onCopy, testStatus, testDetail, isCustom, isFree, onDeleteAlias, onTest, isTesting, onDisable, caps, thinkingSuffix }) {
   const displayModel = thinkingSuffix ? `${fullModel}(${thinkingSuffix})` : fullModel;
   const borderColor = testStatus === "ok"
     ? "border-green-500/40"
@@ -77,6 +78,7 @@ export default function ModelRow({ model, fullModel, alias, copied, onCopy, test
           ) : null}
         </div>
       </div>
+      <TestErrorDetail detail={testDetail} />
     </div>
   );
 }
@@ -90,6 +92,7 @@ ModelRow.propTypes = {
   copied: PropTypes.string,
   onCopy: PropTypes.func.isRequired,
   testStatus: PropTypes.oneOf(["ok", "error"]),
+  testDetail: PropTypes.object,
   isCustom: PropTypes.bool,
   isFree: PropTypes.bool,
   onDeleteAlias: PropTypes.func,

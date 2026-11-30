@@ -16,10 +16,13 @@ import { useTaskStore } from "@/store/taskStore";
 import { useModelCaps } from "@/shared/hooks/useModelCaps";
 import { translate } from "@/i18n/runtime";
 import { fetchSuggestedModels } from "@/shared/utils/providerModelsFetcher";
+import { runModelTest, describeTestFailure } from "@/shared/utils/testErrorFormat";
+import { stripQoderPrefix } from "@/shared/utils/importModelsList";
 import { getProviderCustomModelRows } from "@/shared/utils/providerCustomModels";
 import ModelRow from "./ModelRow";
 import PassthroughModelsSection from "./PassthroughModelsSection";
 import CompatibleModelsSection from "./CompatibleModelsSection";
+import ImportModelsModal from "./ImportModelsModal";
 import ConnectionRow from "./ConnectionRow";
 import AddApiKeyModal from "./AddApiKeyModal";
 import EditCompatibleNodeModal from "./EditCompatibleNodeModal";
@@ -111,8 +114,8 @@ export default function ProviderDetailPage() {
   const [oneByOneResults, setOneByOneResults] = useState({});
   const [oneByOneSummary, setOneByOneSummary] = useState(null);
   const stopOneByOneRef = useRef(false);
-  const [importingQoderModels, setImportingQoderModels] = useState(false);
-  const [importingClineModels, setImportingClineModels] = useState(false);
+  const [showImportModels, setShowImportModels] = useState(false);
+  const [importingModels, setImportingModels] = useState(false);
   const { copied, copy } = useCopyToClipboard();
 
   // The hammer on the OpenCode Free header flips the lane the executor uses.
@@ -790,13 +793,21 @@ export default function ProviderDetailPage() {
     }
   };
 
-  // Long model imports report into the task store so the bell carries -
+  // The Qoder and Cline buttons open the shared picker (ImportModelsModal),
+  // which fetches the provider /models list and lets the user tick rows. The
+  // add step below reports into the task store so the bell carries it,
   // mirroring how Setup / proxy-pools / token-saver long runs do it.
-  const startImportTask = (taskId, title) => {
+  const isQoderProvider = providerId === "qoder" || providerId === "qoder-cn";
+  // Qoder model ids may arrive as "qoder/auto", "qoder-cn/auto" or "auto";
+  // the provider prefix is removed before storing.
+  const importTransformId = isQoderProvider ? stripQoderPrefix : undefined;
+  const importActiveConnection = connections.find((conn) => conn.isActive !== false);
+
+  const startImportTask = (taskId, title, message) => {
     useTaskStore.getState().start({
       id: taskId,
       title,
-      message: "Fetching model list...",
+      message,
       progress: 0,
       href: typeof window !== "undefined" ? window.location.pathname : null,
     });
@@ -810,123 +821,32 @@ export default function ProviderDetailPage() {
     useTaskStore.getState().finish(taskId);
   };
 
-  // Fetch Qoder model list and automatically add to available models
-  const handleImportQoderModels = async () => {
-    if (importingQoderModels) return;
-    const activeConnection = connections.find((conn) => conn.isActive !== false);
-    if (!activeConnection) {
-      alert(translate("Please add an active Qoder connection first"));
-      return;
-    }
-
-    const taskId = `import-qoder-models-${Date.now()}`;
-    setImportingQoderModels(true);
-    startImportTask(taskId, "Importing Qoder models");
+  const handleAddImportedModels = async (modelIds, onProgress) => {
+    if (importingModels || modelIds.length === 0) return;
+    const taskId = isQoderProvider ? `import-qoder-models-${Date.now()}` : `import-cline-models-${Date.now()}`;
+    setImportingModels(true);
+    startImportTask(taskId, isQoderProvider ? "Importing Qoder models" : "Importing Cline models", `Adding ${modelIds.length} models...`);
+    let doneMessage = "Import failed";
     try {
-      const res = await fetch(`/api/providers/${activeConnection.id}/models`);
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || translate("Failed to fetch models"));
-        finishImportTask(taskId, data.error || "Fetch failed");
-        return;
-      }
-      const models = data.models || [];
-      if (models.length === 0) {
-        alert(translate("No models returned"));
-        finishImportTask(taskId, "No models returned");
-        return;
-      }
-      useTaskStore.getState().update(taskId, { message: `Adding ${models.length} models...`, progress: 0 });
-
       let importedCount = 0;
-      for (const [index, model] of models.entries()) {
-        const modelId = model.id || model.name;
-        if (!modelId) continue;
-        useTaskStore.getState().update(taskId, {
-          message: `Checking ${modelId} (${index + 1}/${models.length})...`,
-          progress: Math.round(((index + 1) / models.length) * 100),
-        });
-        
-        // Qoder model ID format may be "qoder/auto", "qoder-cn/auto" or "auto",
-        // need to remove the provider prefix before storing.
-        const cleanModelId = modelId.replace(/^(qoder-cn|qoder)\//, "");
-        const alreadyExists = customModels.some(
-          (entry) => entry.providerAlias === providerStorageAlias && entry.id === cleanModelId && (entry.kind || entry.type || "llm") === "llm"
-        ) || Object.values(modelAliases).includes(`${providerStorageAlias}/${cleanModelId}`);
-        if (alreadyExists) {
-          continue;
-        }
-
-        await handleAddCustomModel(cleanModelId, "llm", providerStorageAlias);
-        importedCount += 1;
-      }
-      
-      if (importedCount === 0) {
-        finishImportTask(taskId, "All models already exist");
-      } else {
-        finishImportTask(taskId, `Added ${importedCount} models`);
-      }
-    } catch (error) {
-      console.log("Error importing Qoder models:", error);
-      finishImportTask(taskId, "Fetch failed");
-    } finally {
-      setImportingQoderModels(false);
-    }
-  };
-  // Fetch the live Cline /models catalog and add every model not yet present.
-  // Cline and ClinePass share the same catalog endpoint (api.cline.bot/api/v1/models).
-  const handleImportClineModels = async () => {
-    if (importingClineModels) return;
-    const activeConnection = connections.find((conn) => conn.isActive !== false);
-    if (!activeConnection) {
-      alert(translate("Please add an active Cline connection first"));
-      return;
-    }
-    const taskId = `import-cline-models-${Date.now()}`;
-    setImportingClineModels(true);
-    startImportTask(taskId, "Importing Cline models");
-    try {
-      const res = await fetch(`/api/providers/${activeConnection.id}/models`);
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || translate("Failed to fetch models"));
-        finishImportTask(taskId, data.error || "Fetch failed");
-        return;
-      }
-      const models = data.models || [];
-      if (models.length === 0) {
-        alert(translate("No models returned"));
-        finishImportTask(taskId, "No models returned");
-        return;
-      }
-      useTaskStore.getState().update(taskId, { message: `Adding ${models.length} models...`, progress: 0 });
-      let importedCount = 0;
-      for (const [index, model] of models.entries()) {
-        const modelId = model.id || model.name;
-        if (!modelId) continue;
-        useTaskStore.getState().update(taskId, {
-          message: `Checking ${modelId} (${index + 1}/${models.length})...`,
-          progress: Math.round(((index + 1) / models.length) * 100),
-        });
+      for (const [index, modelId] of modelIds.entries()) {
         const alreadyExists = customModels.some(
           (entry) => entry.providerAlias === providerStorageAlias && entry.id === modelId && (entry.kind || entry.type || "llm") === "llm"
         ) || Object.values(modelAliases).includes(`${providerStorageAlias}/${modelId}`);
-        if (alreadyExists) {
-          continue;
+        if (!alreadyExists) {
+          await handleAddCustomModel(modelId, "llm", providerStorageAlias);
+          importedCount += 1;
         }
-        await handleAddCustomModel(modelId, "llm", providerStorageAlias);
-        importedCount += 1;
+        onProgress?.(index + 1, modelIds.length);
+        useTaskStore.getState().update(taskId, {
+          message: `Adding ${modelId} (${index + 1}/${modelIds.length})...`,
+          progress: Math.round(((index + 1) / modelIds.length) * 100),
+        });
       }
-      if (importedCount === 0) {
-        finishImportTask(taskId, "All models already exist");
-      } else {
-        finishImportTask(taskId, `Added ${importedCount} models`);
-      }
-    } catch (error) {
-      console.log("Error importing Cline models:", error);
-      finishImportTask(taskId, "Fetch failed");
+      doneMessage = importedCount === 0 ? "All models already exist" : `Added ${importedCount} models`;
     } finally {
-      setImportingClineModels(false);
+      finishImportTask(taskId, doneMessage);
+      setImportingModels(false);
     }
   };
 
@@ -1376,17 +1296,9 @@ export default function ProviderDetailPage() {
     if (testingModelIds.has(modelId)) return;
     setTestingModelIds((prev) => new Set(prev).add(modelId));
     try {
-      const res = await fetch("/api/models/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: `${providerStorageAlias}/${modelId}` }),
-      });
-      const data = await res.json();
-      setModelTestResults((prev) => ({ ...prev, [modelId]: data.ok ? "ok" : "error" }));
-      setModelsTestError(data.ok ? "" : (data.error || "Model not reachable"));
-    } catch {
-      setModelTestResults((prev) => ({ ...prev, [modelId]: "error" }));
-      setModelsTestError("Network error");
+      const result = await runModelTest({ model: `${providerStorageAlias}/${modelId}` });
+      setModelTestResults((prev) => ({ ...prev, [modelId]: result }));
+      setModelsTestError(result.status === "ok" ? "" : describeTestFailure(result));
     } finally {
       setTestingModelIds((prev) => { const n = new Set(prev); n.delete(modelId); return n; });
     }
@@ -1451,7 +1363,8 @@ export default function ProviderDetailPage() {
                   handleDeleteAlias(model.alias);
                 }
               }}
-              testStatus={modelTestResults[model.id]}
+              testStatus={modelTestResults[model.id]?.status}
+              testDetail={modelTestResults[model.id]}
               onTest={connections.length > 0 || isFreeNoAuth ? () => handleTestModel(model.id) : undefined}
               isTesting={testingModelIds.has(model.id)}
               isCustom
@@ -1480,7 +1393,8 @@ export default function ProviderDetailPage() {
               onCopy={copy}
               onSetAlias={(alias) => handleSetAlias(model.id, alias, providerStorageAlias)}
               onDeleteAlias={() => handleDeleteAlias(existingAlias)}
-              testStatus={modelTestResults[model.id]}
+              testStatus={modelTestResults[model.id]?.status}
+              testDetail={modelTestResults[model.id]}
               onTest={connections.length > 0 || isFreeNoAuth ? () => handleTestModel(model.id) : undefined}
               isTesting={testingModelIds.has(model.id)}
               isFree={effectiveIsFree}
@@ -1501,30 +1415,30 @@ export default function ProviderDetailPage() {
         </button>
 
         {/* Import Qoder models button - only show for qoder/qoder-cn provider */}
-        {(providerId === "qoder" || providerId === "qoder-cn") && connections.some((conn) => conn.isActive !== false) && (
+        {isQoderProvider && importActiveConnection && (
           <button
-            onClick={handleImportQoderModels}
-            disabled={importingQoderModels}
+            onClick={() => setShowImportModels(true)}
+            disabled={importingModels}
             className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-blue-500/40 px-3 py-2 text-xs text-blue-600 dark:text-blue-400 transition-colors hover:border-blue-500 hover:bg-blue-500/5 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span className="material-symbols-outlined text-sm" style={importingQoderModels ? { animation: "spin 1s linear infinite" } : undefined}>
-              {importingQoderModels ? "progress_activity" : "download"}
+            <span className="material-symbols-outlined text-sm" style={importingModels ? { animation: "spin 1s linear infinite" } : undefined}>
+              {importingModels ? "progress_activity" : "download"}
             </span>
-            {importingQoderModels ? translate("Fetching...") : translate("Fetch Qoder Models")}
+            {importingModels ? translate("Importing...") : translate("Fetch Qoder Models")}
           </button>
         )}
 
         {/* Import Cline /models catalog button - only show for cline and clinepass providers */}
-        {(providerId === "cline" || providerId === "clinepass") && connections.some((conn) => conn.isActive !== false) && (
+        {(providerId === "cline" || providerId === "clinepass") && importActiveConnection && (
           <button
-            onClick={handleImportClineModels}
-            disabled={importingClineModels}
+            onClick={() => setShowImportModels(true)}
+            disabled={importingModels}
             className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-blue-500/40 px-3 py-2 text-xs text-blue-600 dark:text-blue-400 transition-colors hover:border-blue-500 hover:bg-blue-500/5 sm:w-auto disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <span className="material-symbols-outlined text-sm" style={importingClineModels ? { animation: "spin 1s linear infinite" } : undefined}>
-              {importingClineModels ? "progress_activity" : "download"}
+            <span className="material-symbols-outlined text-sm" style={importingModels ? { animation: "spin 1s linear infinite" } : undefined}>
+              {importingModels ? "progress_activity" : "download"}
             </span>
-            {importingClineModels ? translate("Fetching...") : translate("Import from /models")}
+            {importingModels ? translate("Importing...") : translate("Import from /models")}
           </button>
         )}
 
@@ -2286,6 +2200,23 @@ export default function ProviderDetailPage() {
           <p className="text-xs text-red-500 mb-3 break-words">{liveModelsError}</p>
         )}
         {renderModelsSection()}
+        {!isCompatible && (isQoderProvider || providerId === "cline" || providerId === "clinepass") && (
+          <ImportModelsModal
+            isOpen={showImportModels}
+            onClose={() => setShowImportModels(false)}
+            title="Import from /models"
+            connectionId={importActiveConnection?.id}
+            existingIds={getProviderCustomModelRows({
+              customModels,
+              modelAliases,
+              providerAlias: providerStorageAlias,
+              builtInModels: [],
+              type: "llm",
+            }).map((row) => row.id)}
+            transformId={importTransformId}
+            onAdd={handleAddImportedModels}
+          />
+        )}
       </Card>
 
       {bulkActionModal}

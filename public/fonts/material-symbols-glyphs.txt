@@ -82,6 +82,7 @@ error_outline
 event_upcoming
 exit_to_app
 expand_less
+expand_more
 experiment
 explore
 extension
@@ -169,6 +170,7 @@ polyline
 power_off
 power_settings_new
 priority_high
+progress_activity
 public
 query_stats
 queue_music

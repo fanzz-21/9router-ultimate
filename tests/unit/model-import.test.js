@@ -6,6 +6,7 @@ const ROOT = path.resolve(__dirname, "../..");
 const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 
 const section = read("src/app/(dashboard)/dashboard/providers/[id]/CompatibleModelsSection.js");
+const modal = read("src/app/(dashboard)/dashboard/providers/[id]/ImportModelsModal.js");
 const route = read("src/app/api/providers/[id]/models/route.js");
 
 describe("model import reports to the bell", () => {
@@ -48,9 +49,12 @@ describe("the model list fetch cannot hang the panel", () => {
   });
 
   it("the client stops waiting on the route itself after 20s", () => {
-    expect(section).toContain("LIST_TIMEOUT_MS = 20000");
-    expect(section).toContain("new AbortController()");
-    expect(section).toContain("controller.abort()");
-    expect(section).toContain("timed out after 20 seconds");
+    // The list fetch moved into the shared picker; the section only adds the
+    // ticked ids.
+    expect(modal).toContain("LIST_TIMEOUT_MS = 20000");
+    expect(modal).toContain("new AbortController()");
+    expect(modal).toContain("controller.abort()");
+    expect(modal).toContain("timed out after 20 seconds");
+    expect(section).toContain("ImportModelsModal");
   });
 });
