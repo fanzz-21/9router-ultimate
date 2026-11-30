@@ -141,11 +141,13 @@ export default function CompatibleModelsSection({ providerStorageAlias, provider
     });
     try {
       let importedCount = 0;
+      const failed = [];
       for (let index = 0; index < modelIds.length; index += 1) {
         const modelId = modelIds[index];
         if (existingIds.has(modelId)) continue;
-        await onAddCustomModel(modelId);
-        importedCount += 1;
+        const result = await onAddCustomModel(modelId, { quiet: true });
+        if (result?.ok === false) failed.push({ id: modelId, error: result.error || "" });
+        else importedCount += 1;
         onProgress?.(index + 1, modelIds.length);
         useTaskStore.getState().update(taskId, {
           message: `${index + 1}/${modelIds.length} models`,
@@ -153,10 +155,13 @@ export default function CompatibleModelsSection({ providerStorageAlias, provider
         });
       }
       useTaskStore.getState().update(taskId, {
-        message: importedCount > 0 ? `Imported ${importedCount} models` : "No new models added",
+        message: failed.length > 0
+          ? `Imported ${importedCount} models, ${failed.length} failed`
+          : importedCount > 0 ? `Imported ${importedCount} models` : "No new models added",
         progress: 100,
         state: "done",
       });
+      return { added: importedCount, failed };
     } finally {
       useTaskStore.getState().finish(taskId);
       setImporting(false);

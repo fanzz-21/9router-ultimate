@@ -5,6 +5,7 @@ import {
   buildModelTestResult,
   buildTransportFailure,
   classifyTestError,
+  collectConnectionSecrets,
   cleanErrorText,
   describeTestFailure,
   formatTestError,
@@ -220,5 +221,72 @@ describe("client result building", () => {
     const result = await runModelTest({ model: "a/b" }, vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     expect(result.status).toBe("error");
     expect(result.stage).toBe("network");
+  });
+});
+
+describe("redactSecrets review fixes", () => {
+  it("removes a long lowercase alphanumeric key that has no recognisable prefix", () => {
+    const key = "abcdefghij1234567890abcdefghij1234567890";
+    const out = redactSecrets(`HTTP 401: key ${key} rejected`);
+    expect(out).not.toContain(key);
+    expect(out).toContain("rejected");
+  });
+
+  it("keeps long hyphenated model ids", () => {
+    const id = "meta-llama-3-1-70b-instruct-turbo-free-v2";
+    expect(redactSecrets(`model ${id} not found`)).toContain(id);
+  });
+
+  it("removes the whole quoted value, including spaces", () => {
+    const out = redactSecrets('{"password": "abc def ghi", "error": "bad"} tail');
+    expect(out).not.toMatch(/abc|def|ghi/);
+    expect(out).toContain('"error": "bad"');
+    expect(out).toContain("tail");
+  });
+
+  it("removes a quoted value inside escaped JSON", () => {
+    const out = redactSecrets(String.raw`{\"password\": \"abc def\"} tail`);
+    expect(out).not.toMatch(/abc|def/);
+    expect(out).toContain("tail");
+  });
+
+  it("keeps the explanation after the words token and authorization", () => {
+    expect(redactSecrets("invalid token: expired at 10:00")).toBe("invalid token: expired at 10:00");
+    expect(redactSecrets("authorization: token expired")).toBe("authorization: token expired");
+  });
+
+  it("still removes credential-shaped values after token and authorization", () => {
+    expect(redactSecrets("token=abc")).not.toContain("abc");
+    expect(redactSecrets("token: abc123xyz")).not.toContain("abc123xyz");
+    expect(redactSecrets("token: " + "a".repeat(24))).not.toContain("aaaa");
+    expect(redactSecrets("Authorization: Bearer abc123def456")).not.toContain("abc123def456");
+    expect(redactSecrets('{"token":"zzz","authorization":"Basic dXNlcjpwYXNz"}')).not.toMatch(/zzz|dXNlcjpwYXNz/);
+  });
+});
+
+describe("collectConnectionSecrets", () => {
+  it("returns well-known fields and credential-named providerSpecificData strings", () => {
+    const secrets = collectConnectionSecrets({
+      apiKey: "k-1",
+      accessToken: "at-2",
+      refreshToken: "rt-3",
+      idToken: "it-4",
+      name: "my account",
+      providerSpecificData: {
+        cookie: "session=abc",
+        webSessionToken: "wst-5",
+        secretKey: "sk-6",
+        baseUrl: "https://example.com",
+        nested: { authToken: "nt-7", label: "plain" },
+        proxyPoolId: "pool-1",
+      },
+    });
+    expect(secrets.sort()).toEqual(["session=abc", "wst-5", "sk-6", "nt-7", "k-1", "at-2", "rt-3", "it-4"].sort());
+  });
+
+  it("tolerates missing input", () => {
+    expect(collectConnectionSecrets(null)).toEqual([]);
+    expect(collectConnectionSecrets({})).toEqual([]);
+    expect(collectConnectionSecrets({ providerSpecificData: "x" })).toEqual([]);
   });
 });

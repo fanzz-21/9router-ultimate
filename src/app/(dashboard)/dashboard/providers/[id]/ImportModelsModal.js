@@ -49,8 +49,14 @@ export default function ImportModelsModal({
   const abortRef = useRef(null);
   const transformRef = useRef(transformId);
   transformRef.current = transformId;
+  // The picker resets (query, ticked rows, list) only when it opens. The page
+  // refetches its connections while the picker is open and may hand over a
+  // different first active connection; that must not wipe the user's choices.
+  const connectionIdRef = useRef(connectionId);
+  connectionIdRef.current = connectionId;
 
   const loadList = useCallback(async () => {
+    const connectionId = connectionIdRef.current;
     if (!connectionId) return;
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -89,7 +95,7 @@ export default function ImportModelsModal({
     } finally {
       clearTimeout(timer);
     }
-  }, [connectionId]);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -102,6 +108,11 @@ export default function ImportModelsModal({
     loadList();
     return () => abortRef.current?.abort();
   }, [isOpen, loadList]);
+
+  // The picker opened before any connection was known: load once one arrives.
+  useEffect(() => {
+    if (isOpen && connectionId && phase === "idle") loadList();
+  }, [isOpen, connectionId, phase, loadList]);
 
   useEffect(() => {
     setLimit(IMPORT_PAGE_SIZE);
@@ -126,7 +137,18 @@ export default function ImportModelsModal({
     setAddError("");
     setProgress({ done: 0, total: chosen.length });
     try {
-      await onAdd(chosen, (done, total) => setProgress({ done, total }));
+      const result = await onAdd(chosen, (done, total) => setProgress({ done, total }));
+      const failed = Array.isArray(result?.failed) ? result.failed : [];
+      if (failed.length > 0) {
+        // Keep the picker open with only the failed rows ticked, so the user
+        // can see what went wrong and retry. Added rows now show as "Added".
+        setSelected(new Set(failed.map((entry) => entry.id)));
+        const reason = failed.find((entry) => entry.error)?.error;
+        setAddError(
+          `${translate("Added")} ${chosen.length - failed.length}, ${translate("failed")} ${failed.length}${reason ? `: ${reason}` : ""}`,
+        );
+        return;
+      }
       setSelected(new Set());
       onClose();
     } catch (err) {

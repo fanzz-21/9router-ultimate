@@ -28,8 +28,11 @@ export function buildProviderLabelIndex({ providerNodes = [], builtIns = {} } = 
   for (const node of Array.isArray(providerNodes) ? providerNodes : []) {
     if (!node || typeof node.id !== "string" || !node.id) continue;
     nodeById.set(node.id, node);
+    // Routing matches a node prefix exactly and takes the first node that has
+    // it, so the label index does the same.
     if (typeof node.prefix === "string" && node.prefix.trim()) {
-      nodeByPrefix.set(node.prefix.trim().toLowerCase(), node);
+      const prefix = node.prefix.trim();
+      if (!nodeByPrefix.has(prefix)) nodeByPrefix.set(prefix, node);
     }
   }
 
@@ -70,13 +73,20 @@ export function describeComboModel(value, index) {
   const head = raw.slice(0, slash);
   const modelName = raw.slice(slash + 1);
 
-  const node = index?.nodeById?.get(head) || index?.nodeByPrefix?.get(head.toLowerCase());
-  if (node) {
-    return { modelName, providerLabel: nodeLabel(node), providerKind: "node", raw };
+  // Same order as the router (src/sse/services/model.js): a built-in provider
+  // id or alias always wins over a user-defined node prefix, which is only
+  // tried for heads that are not reserved. A raw node id is never reserved.
+  const nodeById = index?.nodeById?.get(head);
+  if (nodeById) {
+    return { modelName, providerLabel: nodeLabel(nodeById), providerKind: "node", raw };
   }
   const builtIn = index?.builtInByKey?.get(head.toLowerCase());
   if (builtIn) {
     return { modelName, providerLabel: builtIn, providerKind: "builtin", raw };
+  }
+  const nodeByPrefix = index?.nodeByPrefix?.get(head);
+  if (nodeByPrefix) {
+    return { modelName, providerLabel: nodeLabel(nodeByPrefix), providerKind: "node", raw };
   }
   const family = humanizeCompatId(head);
   if (family) {

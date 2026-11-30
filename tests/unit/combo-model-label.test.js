@@ -38,9 +38,30 @@ describe("describeComboModel", () => {
     expect(describeComboModel(`${ANTHROPIC_ID}/claude-3-haiku`, index).providerLabel).toBe("claudeproxy");
   });
 
-  it("matches the prefix case-insensitively", () => {
-    expect(describeComboModel("XC/gpt-4o", index).providerLabel).toBe("xingchiapi");
-    expect(describeComboModel("Cpx/m", index).providerLabel).toBe("claudeproxy");
+  it("matches a node prefix exactly, like the router does", () => {
+    expect(describeComboModel("cpx/m", index).providerLabel).toBe("claudeproxy");
+    expect(describeComboModel("XC/gpt-4o", index).providerLabel).toBe("");
+    expect(describeComboModel("Cpx/m", index).providerLabel).toBe("");
+  });
+
+  it("lets a built-in id or alias win over a node that reuses it, as routing does", () => {
+    const idx = buildProviderLabelIndex({
+      providerNodes: [{ id: "openai-compatible-chat-clash", name: "my kiro", prefix: "kr" }],
+      builtIns,
+    });
+    expect(describeComboModel("kr/m", idx)).toMatchObject({ providerLabel: "Kiro", providerKind: "builtin" });
+    // the raw node id is never reserved, so it still names the node
+    expect(describeComboModel("openai-compatible-chat-clash/m", idx).providerLabel).toBe("my kiro");
+  });
+
+  it("labels a duplicated prefix with the first node, like the router's find()", () => {
+    const idx = buildProviderLabelIndex({
+      providerNodes: [
+        { id: "openai-compatible-chat-a", name: "first", prefix: "dup" },
+        { id: "openai-compatible-chat-b", name: "second", prefix: "dup" },
+      ],
+    });
+    expect(describeComboModel("dup/m", idx).providerLabel).toBe("first");
   });
 
   it("labels built-in provider aliases and ids with the registry name", () => {

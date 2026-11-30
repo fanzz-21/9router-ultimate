@@ -6,6 +6,12 @@ import { getConsistentMachineId } from "@/shared/utils/machineId";
 
 const CLI_TOKEN_SALT = "9r-cli-auth";
 
+// Upstream error text is read generously on purpose. The /api/models/test
+// route redacts credentials first and only then trims the text for display, so
+// a key must never be cut in half here (a partial key no longer matches the
+// exact-secret list).
+const DETAIL_READ_CHARS = 4000;
+
 // Probe budgets live next to this file (not behind a @/ alias) so unit tests
 // can import them without the alias resolver.
 import { WEB_COOKIE_PROVIDERS, probeTimeoutMs } from "./probeBudget.js";
@@ -75,7 +81,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
 
     if (!res.ok) {
       const detail = parsed?.error?.message || parsed?.error || rawText;
-      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, status: res.status };
+      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, DETAIL_READ_CHARS)}` : ""}`, status: res.status };
     }
     const hasEmbedding = Array.isArray(parsed?.data) && parsed.data.length > 0 && Array.isArray(parsed.data[0]?.embedding);
     if (!hasEmbedding) {
@@ -98,7 +104,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
 
     if (!res.ok) {
       const detail = parsed?.error?.message || parsed?.msg || parsed?.message || parsed?.error || rawText;
-      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, status: res.status };
+      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, DETAIL_READ_CHARS)}` : ""}`, status: res.status };
     }
 
     const hasImages = Array.isArray(parsed?.data) && parsed.data.length > 0;
@@ -127,7 +133,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
 
     if (!res.ok) {
       const detail = parsed?.error?.message || parsed?.msg || parsed?.message || parsed?.error || rawText;
-      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, status: res.status };
+      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, DETAIL_READ_CHARS)}` : ""}`, status: res.status };
     }
 
     const text = typeof parsed?.text === "string" ? parsed.text : "";
@@ -157,7 +163,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
 
     if (!res.ok) {
       const detail = parsed?.error?.message || parsed?.msg || parsed?.message || parsed?.error || rawText;
-      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 240)}` : ""}`, status: res.status };
+      return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, DETAIL_READ_CHARS)}` : ""}`, status: res.status };
     }
 
     const hasAnswers = parsed?.answers && typeof parsed.answers === "object" && Object.keys(parsed.answers).length > 0;
@@ -195,7 +201,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
 
   if (!res.ok) {
     const detail = parsed?.error?.message || parsed?.msg || parsed?.message || parsed?.error || rawText;
-    return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, 500)}` : ""}`, status: res.status };
+    return { ok: false, latencyMs, error: `HTTP ${res.status}${detail ? `: ${String(detail).slice(0, DETAIL_READ_CHARS)}` : ""}`, status: res.status };
   }
 
   const providerStatus = parsed?.status;
@@ -209,7 +215,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
       ok: false,
       latencyMs,
       status: res.status,
-      error: `Provider status ${providerStatus}: ${String(providerMsg).slice(0, 240)}`,
+      error: `Provider status ${providerStatus}: ${String(providerMsg).slice(0, DETAIL_READ_CHARS)}`,
     };
   }
 
@@ -219,7 +225,7 @@ export async function pingModelByKind(model, kind, baseUrl = `http://127.0.0.1:$
       ok: false,
       latencyMs,
       status: res.status,
-      error: String(providerError).slice(0, 240),
+      error: String(providerError).slice(0, DETAIL_READ_CHARS),
     };
   }
 

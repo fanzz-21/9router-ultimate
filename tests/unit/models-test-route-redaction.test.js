@@ -73,6 +73,20 @@ describe("POST /api/models/test redaction", () => {
     expect(json.error).not.toContain("abcdef0123456789");
   });
 
+  it("redacts credentials kept in providerSpecificData", async () => {
+    mocks.getProviderConnections.mockResolvedValue([
+      { id: "c2", providerSpecificData: { cookie: "opaque-cookie-value-9", note: "not a secret value" } },
+    ]);
+    mocks.pingModelByKind.mockResolvedValue({
+      ok: false,
+      status: 401,
+      error: "HTTP 401: rejected opaque-cookie-value-9 (not a secret value)",
+    });
+    const { json } = await call();
+    expect(json.error).not.toContain("opaque-cookie-value-9");
+    expect(json.error).toContain("not a secret value");
+  });
+
   it("keeps the 400 for a missing model", async () => {
     const { res, json } = await call({});
     expect(res.status).toBe(400);

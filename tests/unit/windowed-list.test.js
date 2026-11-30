@@ -86,11 +86,15 @@ describe("provider page renders only the window", () => {
     expect(src).toMatch(/\{renderedConnections\s*\.map\(/);
   });
 
-  it("keeps priority, selection and totals on the full list", () => {
+  it("keeps priority and totals on the full list", () => {
     expect(src).toContain("isLast={index === connections.length - 1}");
-    expect(src).toContain("setSelectedConnectionIds(connections.map((conn) => conn.id))");
     expect(src).toContain("Apply Proxy (${connections.length} connections)");
-    expect(src).toMatch(/connections\.length > WINDOW_PAGE_SIZE \? `\$\{translate\("Select All"\)\} \(\$\{connections\.length\}\)`/);
+  });
+
+  it("selects only rendered rows so bulk delete never reaches hidden accounts", () => {
+    expect(src).toMatch(/\.\.\.renderedConnections\.map\(\(conn\) => conn\.id\)/);
+    expect(src).not.toContain("setSelectedConnectionIds(connections.map((conn) => conn.id))");
+    expect(src).toMatch(/allSelected\s*=\s*renderedConnections\.length > 0 && renderedConnections\.every\(/);
   });
 
   it("shows the load more button with the remaining count", () => {

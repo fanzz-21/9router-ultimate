@@ -755,7 +755,9 @@ export default function ProviderDetailPage() {
 
   // `transport` pins a realtime STT dispatch marker (shared whitelist
   // STT_TRANSPORT_META); the API only honours it on type "stt" records.
-  const handleAddCustomModel = async (modelId, type = "llm", providerAliasOverride = providerStorageAlias, caps, transport, ownedBy = "", multipliers = {}) => {
+  // Resolves to { ok, error }. A failure shows an alert unless `quiet` is set;
+  // bulk imports pass quiet and summarise the failures once at the end.
+  const handleAddCustomModel = async (modelId, type = "llm", providerAliasOverride = providerStorageAlias, caps, transport, ownedBy = "", multipliers = {}, { quiet = false } = {}) => {
     try {
       const res = await fetch("/api/models/custom", {
         method: "POST",
@@ -775,12 +777,15 @@ export default function ProviderDetailPage() {
       if (res.ok) {
         await fetchCustomModels();
         if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("customModelChanged"));
-      } else {
-        const data = await res.json();
-        alert(data.error || "Failed to add custom model");
+        return { ok: true, error: "" };
       }
+      const data = await res.json().catch(() => null);
+      const message = data?.error || "Failed to add custom model";
+      if (!quiet) alert(message);
+      return { ok: false, error: message };
     } catch (error) {
       console.log("Error adding custom model:", error);
+      return { ok: false, error: error?.message || "Failed to add custom model" };
     }
   };
 
@@ -833,13 +838,15 @@ export default function ProviderDetailPage() {
     let doneMessage = "Import failed";
     try {
       let importedCount = 0;
+      const failed = [];
       for (const [index, modelId] of modelIds.entries()) {
         const alreadyExists = customModels.some(
           (entry) => entry.providerAlias === providerStorageAlias && entry.id === modelId && (entry.kind || entry.type || "llm") === "llm"
         ) || Object.values(modelAliases).includes(`${providerStorageAlias}/${modelId}`);
         if (!alreadyExists) {
-          await handleAddCustomModel(modelId, "llm", providerStorageAlias);
-          importedCount += 1;
+          const result = await handleAddCustomModel(modelId, "llm", providerStorageAlias, undefined, undefined, "", {}, { quiet: true });
+          if (result?.ok) importedCount += 1;
+          else failed.push({ id: modelId, error: result?.error || "" });
         }
         onProgress?.(index + 1, modelIds.length);
         useTaskStore.getState().update(taskId, {
@@ -847,7 +854,10 @@ export default function ProviderDetailPage() {
           progress: Math.round(((index + 1) / modelIds.length) * 100),
         });
       }
-      doneMessage = importedCount === 0 ? "All models already exist" : `Added ${importedCount} models`;
+      doneMessage = failed.length > 0
+        ? `Added ${importedCount} models, ${failed.length} failed`
+        : importedCount === 0 ? "All models already exist" : `Added ${importedCount} models`;
+      return { added: importedCount, failed };
     } finally {
       finishImportTask(taskId, doneMessage);
       setImportingModels(false);
@@ -1085,8 +1095,12 @@ export default function ProviderDetailPage() {
     }
   };
 
+  // Only rendered rows can be selected, so bulk delete / proxy never touch an
+  // account the user has not seen. "Load more" brings more rows in reach.
+  const connWindow = sliceWindow(connections.length, visibleConnCount);
+  const renderedConnections = connections.slice(0, connWindow.visibleCount);
   const selectedConnections = connections.filter((conn) => selectedConnectionIds.includes(conn.id));
-  const allSelected = connections.length > 0 && selectedConnectionIds.length === connections.length;
+  const allSelected = renderedConnections.length > 0 && renderedConnections.every((conn) => selectedConnectionIds.includes(conn.id));
 
   const toggleSelectConnection = (connectionId) => {
     setSelectedConnectionIds((prev) => (
@@ -1101,7 +1115,7 @@ export default function ProviderDetailPage() {
       setSelectedConnectionIds([]);
       return;
     }
-    setSelectedConnectionIds(connections.map((conn) => conn.id));
+    setSelectedConnectionIds((prev) => [...new Set([...prev, ...renderedConnections.map((conn) => conn.id)])]);
   };
 
   const clearSelection = () => {
@@ -1123,9 +1137,6 @@ export default function ProviderDetailPage() {
     const index = connections.findIndex((conn) => conn.id === oneByOneCurrentConnectionId);
     setVisibleConnCount((prev) => windowToShowIndex(prev, index));
   }, [oneByOneCurrentConnectionId, connections]);
-
-  const connWindow = sliceWindow(connections.length, visibleConnCount);
-  const renderedConnections = connections.slice(0, connWindow.visibleCount);
 
   const selectedProxySummary = (() => {
     if (selectedConnections.length === 0) return "";
@@ -1346,7 +1357,7 @@ export default function ProviderDetailPage() {
           onCopy={copy}
           onSetAlias={handleSetAlias}
           onDeleteAlias={handleDeleteAlias}
-          onAddCustomModel={(modelId) => handleAddCustomModel(modelId, "llm", providerStorageAlias)}
+          onAddCustomModel={(modelId, options) => handleAddCustomModel(modelId, "llm", providerStorageAlias, undefined, undefined, "", {}, options)}
           onDeleteCustomModel={(modelId) => handleDeleteCustomModel(modelId, "llm", providerStorageAlias)}
           connections={connections}
           isAnthropic={isAnthropicCompatible}
@@ -2069,7 +2080,7 @@ export default function ProviderDetailPage() {
                       onChange={toggleSelectAllConnections}
                       className="h-3.5 w-3.5 rounded border-border text-primary focus:ring-primary"
                     />
-                    {connections.length > WINDOW_PAGE_SIZE ? `${translate("Select All")} (${connections.length})` : "Select All"}
+                    Select All
                   </label>
                   {connections.length > WINDOW_PAGE_SIZE && (
                     <span className="ml-auto text-xs text-text-muted">

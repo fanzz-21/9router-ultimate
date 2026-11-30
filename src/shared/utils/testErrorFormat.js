@@ -29,16 +29,23 @@ export function getStageLabel(stage) {
 
 // Names whose value must never be shown, in JSON, query strings or headers.
 const SECRET_NAMES =
-  "api[_-]?key|apikey|x-api-key|access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|token|secret|client[_-]?secret|password|passwd|authorization|proxy-authorization|cookie|session[_-]?id";
+  "api[_-]?key|apikey|x-api-key|access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|secret|client[_-]?secret|password|passwd|proxy-authorization|cookie|session[_-]?id";
+// "token" and "authorization" are also ordinary words ("invalid token: expired
+// at 10:00"), so an unquoted value after them is only removed when it looks
+// like a credential, not like the next word of the explanation.
+const AMBIGUOUS_NAMES = "token|authorization";
 
 const RE_URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\/\s?#@]*@/gi;
 const RE_BEARER = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+\/=-]{6,}/gi;
 // "name": "value", name=value, name: value. The optional scheme keeps
-// "Authorization: Bearer abc" from leaving the token behind.
-const RE_NAMED_VALUE = new RegExp(
-  `(["']?\\b(?:${SECRET_NAMES})["']?\\s*[:=]\\s*)(["']?)(?:(?:Bearer|Basic)\\s+)?[^"'\\s,;&}]+`,
-  "gi",
-);
+// "Authorization: Bearer abc" from leaving the token behind. A quoted value
+// (also the escaped \" form of JSON inside JSON) is removed up to its closing
+// quote, so a value with spaces does not leave its tail behind.
+// Groups: 1 name, 2 separator, 3 opening quote, 4 scheme, 5 stray quote, 6 value.
+const NAMED_VALUE_TAIL =
+  String.raw`(\\?["']?\s*[:=]\s*)(?:(\\?["'])[^\n]{0,500}?\3|((?:Bearer|Basic)\s+)?(["']?)([^"'\s,;&}\\]+))`;
+const RE_NAMED_VALUE = new RegExp(String.raw`\b(${SECRET_NAMES})` + NAMED_VALUE_TAIL, "gi");
+const RE_AMBIGUOUS_VALUE = new RegExp(String.raw`\b(${AMBIGUOUS_NAMES})` + NAMED_VALUE_TAIL, "gi");
 const RE_QUERY_KEY = /([?&](?:key|sig|signature)=)[^&\s"']+/gi;
 const RE_PREFIXED_KEY =
   /\b(?:sk|pk|rk|key|gsk|xai|hf|ghp|gho|ghs|glpat|nvapi|pplx|fw|r8)[-_][A-Za-z0-9][A-Za-z0-9_-]{9,}/gi;
@@ -49,6 +56,9 @@ const RE_LONG_TOKEN = /[A-Za-z0-9+_=-]{32,}/g;
 function looksLikeSecretToken(token) {
   if (!/\d/.test(token)) return false;
   if (/^[a-f0-9]+$/i.test(token)) return true;
+  // A long run of letters and digits with no separator is a key, not a model
+  // id (ids use "-", "." or "_" between words).
+  if (/^[A-Za-z0-9]+$/.test(token) && /[a-z]/i.test(token)) return true;
   return /[a-z]/.test(token) && /[A-Z]/.test(token);
 }
 
@@ -70,13 +80,51 @@ export function redactSecrets(text, secrets = []) {
 
   out = out.replace(RE_URL_CREDENTIALS, `$1${REDACTED}@`);
   out = out.replace(RE_BEARER, `$1 ${REDACTED}`);
-  out = out.replace(RE_NAMED_VALUE, `$1$2${REDACTED}`);
+  out = out.replace(RE_NAMED_VALUE, (match, name, sep, quote, scheme, stray) => (
+    `${name}${sep}${quote ? `${quote}${REDACTED}${quote}` : `${stray || ""}${REDACTED}`}`
+  ));
+  out = out.replace(RE_AMBIGUOUS_VALUE, (match, name, sep, quote, scheme, stray, value) => {
+    // Quoted values, name=value pairs and "Authorization: Bearer x" are always
+    // credentials. A bare "token: expired" is only one when the value is
+    // credential-shaped (has a digit or is long).
+    const credential = quote || scheme || sep.includes("=") || value === REDACTED || value.length >= 20 || /\d/.test(value);
+    if (!credential) return match;
+    return `${name}${sep}${quote ? `${quote}${REDACTED}${quote}` : `${stray || ""}${REDACTED}`}`;
+  });
   out = out.replace(RE_QUERY_KEY, `$1${REDACTED}`);
   out = out.replace(RE_JWT, REDACTED);
   out = out.replace(RE_GOOGLE_KEY, REDACTED);
   out = out.replace(RE_PREFIXED_KEY, REDACTED);
   out = out.replace(RE_LONG_TOKEN, (token) => (looksLikeSecretToken(token) ? REDACTED : token));
   return out;
+}
+
+const CREDENTIAL_FIELD = /token|secret|cookie|session|password|passwd|credential|bearer|api[_-]?key|private[_-]?key|key$/i;
+
+/**
+ * Credential strings stored on one provider connection: the well-known fields
+ * plus every string field of providerSpecificData whose name suggests a
+ * credential (cookies, session ids, secret keys, ...). Nested objects are
+ * searched too. Returns raw values for use as exact-match secrets.
+ */
+export function collectConnectionSecrets(conn) {
+  const values = new Set();
+  if (!conn || typeof conn !== "object") return [];
+  for (const field of ["apiKey", "accessToken", "refreshToken", "idToken"]) {
+    if (typeof conn[field] === "string" && conn[field]) values.add(conn[field]);
+  }
+  const walk = (node, depth) => {
+    if (!node || typeof node !== "object" || depth > 3) return;
+    for (const [name, value] of Object.entries(node)) {
+      if (typeof value === "string") {
+        if (value && CREDENTIAL_FIELD.test(name)) values.add(value);
+      } else if (value && typeof value === "object") {
+        walk(value, depth + 1);
+      }
+    }
+  };
+  walk(conn.providerSpecificData, 0);
+  return [...values];
 }
 
 /** Strip HTML and control characters, collapse whitespace. Does not redact. */

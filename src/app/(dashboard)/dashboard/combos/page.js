@@ -677,7 +677,8 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], pro
                     : getCaps?.(model);
                   return (
                     <code key={index} className="inline-flex max-w-full items-center gap-1 rounded bg-surface-2 border border-border-subtle px-1.5 py-0.5 font-mono text-xs text-text-muted">
-                      <ModelLabel value={model} providerIndex={providerIndex} />
+                      {/* The right margin keeps the chip (and its theme shadow) off the context figure on narrow phones */}
+                      <ModelLabel value={model} providerIndex={providerIndex} className="mr-1.5" />
                       <span className="opacity-70" title={`${Number(memberCaps?.contextWindow || 0).toLocaleString()} tokens`}>
                         {fmtK(memberCaps?.contextWindow)}
                       </span>

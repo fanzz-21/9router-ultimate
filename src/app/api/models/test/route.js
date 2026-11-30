@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { pingModelByKind } from "./ping";
-import { sanitizeTestResult, sanitizeErrorText, classifyTestError } from "@/shared/utils/testErrorFormat";
+import { sanitizeTestResult, sanitizeErrorText, classifyTestError, collectConnectionSecrets } from "@/shared/utils/testErrorFormat";
 
 export const dynamic = "force-dynamic";
 
@@ -23,9 +23,7 @@ async function collectKnownSecrets() {
   } catch {}
   try {
     for (const conn of (await db.getProviderConnections()) || []) {
-      for (const field of ["apiKey", "accessToken", "refreshToken"]) {
-        if (typeof conn?.[field] === "string") values.add(conn[field]);
-      }
+      for (const value of collectConnectionSecrets(conn)) values.add(value);
     }
   } catch {}
   return [...values].filter((value) => value.length >= 8);
