@@ -1554,5 +1554,7 @@
   "Connection failed": "Koneksi gagal",
   "Proxy failed": "Proxy gagal",
   "Test timed out": "Pengujian melewati batas waktu",
-  "Test failed": "Pengujian gagal"
+  "Test failed": "Pengujian gagal",
+  "Load more": "Muat lebih banyak",
+  "of": "dari"
 }

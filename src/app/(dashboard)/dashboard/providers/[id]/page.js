@@ -18,6 +18,7 @@ import { translate } from "@/i18n/runtime";
 import { fetchSuggestedModels } from "@/shared/utils/providerModelsFetcher";
 import { runModelTest, describeTestFailure } from "@/shared/utils/testErrorFormat";
 import { stripQoderPrefix } from "@/shared/utils/importModelsList";
+import { WINDOW_PAGE_SIZE, sliceWindow, windowToShowIndex } from "@/shared/utils/windowedList";
 import { getProviderCustomModelRows } from "@/shared/utils/providerCustomModels";
 import ModelRow from "./ModelRow";
 import PassthroughModelsSection from "./PassthroughModelsSection";
@@ -112,6 +113,9 @@ export default function ProviderDetailPage() {
   const [oneByOneStopping, setOneByOneStopping] = useState(false);
   const [oneByOneCurrentConnectionId, setOneByOneCurrentConnectionId] = useState(null);
   const [oneByOneResults, setOneByOneResults] = useState({});
+  // How many connection rows are rendered. Only rendering is windowed: selection,
+  // bulk actions, counts and the one-by-one test always use the full `connections`.
+  const [visibleConnCount, setVisibleConnCount] = useState(WINDOW_PAGE_SIZE);
   const [oneByOneSummary, setOneByOneSummary] = useState(null);
   const stopOneByOneRef = useRef(false);
   const [showImportModels, setShowImportModels] = useState(false);
@@ -1109,6 +1113,20 @@ export default function ProviderDetailPage() {
     setSelectedConnectionIds((prev) => prev.filter((id) => connections.some((conn) => conn.id === id)));
   }, [connections]);
 
+  useEffect(() => {
+    setVisibleConnCount(WINDOW_PAGE_SIZE);
+  }, [providerId]);
+
+  // Keep the connection that the one-by-one test is working on rendered.
+  useEffect(() => {
+    if (!oneByOneCurrentConnectionId) return;
+    const index = connections.findIndex((conn) => conn.id === oneByOneCurrentConnectionId);
+    setVisibleConnCount((prev) => windowToShowIndex(prev, index));
+  }, [oneByOneCurrentConnectionId, connections]);
+
+  const connWindow = sliceWindow(connections.length, visibleConnCount);
+  const renderedConnections = connections.slice(0, connWindow.visibleCount);
+
   const selectedProxySummary = (() => {
     if (selectedConnections.length === 0) return "";
     const poolIds = new Set(selectedConnections.map((conn) => conn.providerSpecificData?.proxyPoolId || "__none__"));
@@ -1181,7 +1199,7 @@ export default function ProviderDetailPage() {
 
   const connectionsList = (
     <div className="flex min-w-0 flex-col divide-y divide-black/[0.03] dark:divide-white/[0.03] max-h-[500px] overflow-y-auto pr-1">
-      {connections
+      {renderedConnections
         .map((conn, index) => (
           <div key={conn.id} className="flex min-w-0 items-stretch">
             <div className="flex shrink-0 items-center pl-1 sm:pl-2">
@@ -1238,6 +1256,18 @@ export default function ProviderDetailPage() {
             </div>
           </div>
         ))}
+      {connWindow.hasMore && (
+        <div className="py-2">
+          <button
+            type="button"
+            onClick={() => setVisibleConnCount(connWindow.nextShown)}
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-2 text-sm text-text-muted transition-colors hover:border-primary hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">expand_more</span>
+            <span className="min-w-0 break-words">{`${translate("Load more")} (${connWindow.remaining} ${translate("remaining")})`}</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 
@@ -2039,8 +2069,13 @@ export default function ProviderDetailPage() {
                       onChange={toggleSelectAllConnections}
                       className="h-3.5 w-3.5 rounded border-border text-primary focus:ring-primary"
                     />
-                    Select All
+                    {connections.length > WINDOW_PAGE_SIZE ? `${translate("Select All")} (${connections.length})` : "Select All"}
                   </label>
+                  {connections.length > WINDOW_PAGE_SIZE && (
+                    <span className="ml-auto text-xs text-text-muted">
+                      {`${translate("Showing")} ${connWindow.visibleCount} ${translate("of")} ${connWindow.total}`}
+                    </span>
+                  )}
                 </div>
               )}
               {connectionsList}

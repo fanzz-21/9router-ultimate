@@ -6,7 +6,9 @@
 // on the whole filtered list. Only the rendering is windowed, so a 600 model
 // catalogue stays fast without select all silently covering 100 rows.
 
-export const IMPORT_PAGE_SIZE = 100;
+import { WINDOW_PAGE_SIZE, sliceWindow } from "./windowedList.js";
+
+export const IMPORT_PAGE_SIZE = WINDOW_PAGE_SIZE;
 
 const QODER_PREFIX = /^(qoder-cn|qoder)\//;
 
@@ -96,9 +98,9 @@ export function selectedForAdd(items, selected) {
 /** Window the rows for rendering: the first `limit` rows and how many are left. */
 export function windowItems(items, limit = IMPORT_PAGE_SIZE) {
   const list = items || [];
-  const size = Math.max(0, Math.floor(Number(limit)) || 0);
-  const visible = list.slice(0, size);
-  return { visible, shown: visible.length, remaining: list.length - visible.length, total: list.length };
+  const { visibleCount, remaining, total } = sliceWindow(list.length, limit);
+  const visible = list.slice(0, visibleCount);
+  return { visible, shown: visible.length, remaining, total };
 }
 
 /** Counters for the header: total rows, already added, rows matching the search. */
