@@ -1,7 +1,8 @@
 // Re-export from open-sse with localDb integration
-import { getModelAliases, getComboByName, getProviderNodes } from "@/lib/localDb";
+import { getModelAliases, getComboByName, getProviderNodes, getProviderConnections } from "@/lib/localDb";
 import { parseModel as parseModelCore, resolveModelAliasFromMap, getModelInfoCore } from "open-sse/services/model.js";
 import { LOCAL_PROVIDER_ALIASES, isReservedProviderPrefix } from "@/shared/utils/providerPrefix.js";
+import { FREE_PROVIDERS } from "@/shared/constants/providers.js";
 
 // How many studio names one request may chain through before it looks like a loop.
 const MAX_STUDIO_HOPS = 3;
@@ -12,6 +13,33 @@ export function parseModel(modelStr) {
     return { ...parsed, provider: LOCAL_PROVIDER_ALIASES[parsed.providerAlias] };
   }
   return parsed;
+}
+
+const NODE_TYPES_WITH_PREFIX = new Set(["openai-compatible", "anthropic-compatible", "custom-embedding"]);
+
+/**
+ * A built-in provider alias outranks a custom node prefix, so a node created
+ * before the registry claimed its prefix (say `th`, now an alias of
+ * tokenharbor) would answer "No credentials" even though its models are
+ * listed as `th/...` and its own test passes. The node serves the prefix only
+ * when the built-in provider has no active connection to answer with and the
+ * node has one, so a node can never take traffic away from a working built-in.
+ */
+async function findNodeServingReservedPrefix(parsed) {
+  if (!parsed?.provider || FREE_PROVIDERS[parsed.provider]?.noAuth) return null;
+  // Rescue path only: a failed lookup leaves the built-in routing as it was.
+  try {
+    const nodes = await getProviderNodes();
+    const matches = nodes.filter((node) => NODE_TYPES_WITH_PREFIX.has(node.type) && node.prefix === parsed.providerAlias);
+    if (matches.length === 0) return null;
+    const builtIn = await getProviderConnections({ provider: parsed.provider, isActive: true });
+    if (builtIn.length > 0) return null;
+    for (const node of matches) {
+      const connections = await getProviderConnections({ provider: node.id, isActive: true });
+      if (connections.length > 0) return node;
+    }
+  } catch { /* fail open */ }
+  return null;
 }
 
 /**
@@ -66,6 +94,9 @@ export async function getModelInfo(modelStr, studioHops = 0) {
       if (matchedEmbedding) {
         return { provider: matchedEmbedding.id, model: parsed.model };
       }
+    } else {
+      const shadowed = await findNodeServingReservedPrefix(parsed);
+      if (shadowed) return { provider: shadowed.id, model: parsed.model };
     }
     return {
       provider: parsed.provider,
