@@ -44,13 +44,22 @@ ICON_PATTERNS = [
     re.compile(r'icon:\s*"([a-z_0-9]+)"'),
     re.compile(r'icon="([a-z_0-9]+)"'),
     re.compile(r'material-symbols-outlined[^>]*>\s*([a-z_0-9]+)\s*<'),
+    # icon swapped by a ternary: {open ? "notifications" : "notifications_active"}
+    re.compile(r'\?\s*"([a-z_0-9]+)"\s*:\s*"([a-z_0-9]+)"'),
 ]
+
+# Icons chosen through lookup maps or ternary chains, which no pattern above can see.
+EXTRA_ICONS = {
+    "account_tree", "auto_awesome_motion", "hearing",  # skills/page.js SKILL_GLYPHS
+    "folder_shared", "home", "work",                   # WebLoginButton profile icons
+    "desktop_windows",                                 # ConnectionRow auth icon chain
+}
 
 
 def collect_icon_names():
     """Icon-shaped string literals in src/. Noise (state vars, prose) is fine:
     it is filtered out below by the font's own ligature list."""
-    names = set()
+    names = set(EXTRA_ICONS)
     for base, _dirs, files in os.walk(SRC):
         for fn in files:
             if not fn.endswith((".js", ".jsx", ".ts", ".tsx", ".json")):
@@ -60,7 +69,8 @@ def collect_icon_names():
             except (UnicodeDecodeError, OSError):
                 continue
             for pat in ICON_PATTERNS:
-                names.update(pat.findall(text))
+                for hit in pat.findall(text):
+                    names.update(hit if isinstance(hit, tuple) else (hit,))
     return names
 
 
