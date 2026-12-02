@@ -189,7 +189,7 @@ async function solvePow(challenge, signal) {
 function transformSSE(deepseekStream, model) {
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
-  const streamModel = model || "deepseek-web";
+  const streamModel = model || "dsw";
   const id = `chatcmpl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const created = Math.floor(Date.now() / 1000);
   let emittedRole = false;
@@ -386,7 +386,7 @@ async function collectSSEContent(deepseekStream, model) {
   let content = "";
   let reasoningContent = "";
   let currentPath = "";
-  const streamModel = model || "deepseek-web";
+  const streamModel = model || "dsw";
   const thinkingModel = isThinkingModel(streamModel);
   const searchResults = [];
 
@@ -675,7 +675,7 @@ async function getPowChallenge(accessToken, signal) {
 
 export class DeepSeekWebExecutor extends BaseExecutor {
   constructor() {
-    super("deepseek-web", { baseUrl: DEEPSEEK_WEB_BASE });
+    super("dsw", { baseUrl: DEEPSEEK_WEB_BASE });
   }
 
   async execute({ model, body, stream, credentials, signal, log }) {
@@ -703,18 +703,8 @@ export class DeepSeekWebExecutor extends BaseExecutor {
 
     try {
       const accessToken = await acquireAccessToken(userToken, signal, log);
-      let disableToolCalling = false;
-      try {
-        const { getSettings } = await import("@/lib/localDb.js");
-        const settings = await getSettings();
-        if (settings?.webCookieToolCalling?.["deepseek-web"] === false) {
-          disableToolCalling = true;
-        }
-      } catch {
-        // fail-open
-      }
-
-      const toolMode = disableToolCalling ? false : hasTools(bodyObj);
+      // Always bridge: the per-provider toggle is gone by design.
+      const toolMode = hasTools(bodyObj);
       const toolPrompt = toolMode ? buildToolSystemPrompt(bodyObj.tools) : "";
 
       // Special turns (assistant tool_calls, tool results) become transcript
@@ -850,7 +840,7 @@ export class DeepSeekWebExecutor extends BaseExecutor {
         ? async () => {}
         : () => deleteSessionOnDeepSeek(accessToken, sessionId);
 
-      const clientModel = typeof model === "string" && model.trim() ? model.trim() : "deepseek-web";
+      const clientModel = typeof model === "string" && model.trim() ? model.trim() : "dsw";
 
       if (stream !== false) {
         if (toolMode) {

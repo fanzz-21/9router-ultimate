@@ -1,0 +1,48 @@
+export default {
+  id: "gw",
+  alias: "gw",
+  aliases: ["gw", "grok-web"],
+  uiAlias: "gw",
+  priority: 150,
+  display: {
+    name: "Grok Web (Subscription)",
+    icon: "auto_awesome",
+    color: "#1DA1F2",
+    textIcon: "GW",
+    website: "https://grok.com",
+
+    notice: {
+      signupUrl: "https://grok.com",
+      apiKeyUrl: "https://grok.com",
+      text: "Grok web chat and Imagine media (Grok 4, Grok 4 Mini, Grok 3, Grok 3 Thinking, Grok Imagine image and video). Open grok.com, log in, then copy the \"sso\" cookie (plus \"cf_clearance\" if you want image/video generation) from DevTools → Application → Cookies → grok.com and paste the whole Cookie header here. For best session longevity, exporting from Firefox is recommended.",
+    },
+  },
+  category: "webCookie",
+  authType: "cookie",
+  // Image + video only: Grok's web chat is rate-gated, but Imagine works.
+  serviceKinds: ["image", "video"],
+  videoConfig: { executorDriven: true },
+  authHint: "Paste your full grok.com Cookie header (sso + cf_clearance — needed for image/video generation)",
+  transport: {
+    baseUrl: "https://grok.com/rest/app-chat/conversations/new",
+    format: "gw",
+    authType: "cookie",
+  },
+  models: [
+    { id: "grok-image", name: "Grok Imagine Image", params: ["n", "size"], kind: "image" },
+    { id: "grok-video", name: "Grok Imagine Video", params: ["seconds", "size"], kind: "video" },
+    { id: "grok-3", name: "Grok 3" },
+    { id: "grok-3-mini", name: "Grok 3 Mini (Thinking)" },
+    { id: "grok-3-thinking", name: "Grok 3 Thinking" },
+    { id: "grok-4", name: "Grok 4" },
+    { id: "grok-4-mini", name: "Grok 4 Mini (Thinking)" },
+    { id: "grok-4-thinking", name: "Grok 4 Thinking" },
+    { id: "grok-4-heavy", name: "Grok 4 Heavy (SuperGrok)" },
+    { id: "grok-4.1-mini", name: "Grok 4.1 Mini (Thinking)" },
+    { id: "grok-4.1-fast", name: "Grok 4.1 Fast" },
+    { id: "grok-4.1-expert", name: "Grok 4.1 Expert" },
+    { id: "grok-4.1-thinking", name: "Grok 4.1 Thinking" },
+    { id: "grok-4.2", name: "Grok 4.2 (4.20 Beta)" },
+  ],
+  passthroughModels: true,
+};

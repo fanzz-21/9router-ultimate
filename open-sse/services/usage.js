@@ -23,7 +23,14 @@ import { getXiaomiMimoUsage } from "./usage/xiaomi-mimo.js";
 import { getCursorUsage } from "./usage/cursor.js";
 import { resolveQoderCredentials } from "./qoderModels.js";
 import { getGlmUsage } from "./usage/glm.js";
+import { getFreePiUsage } from "./usage/freepi.js";
+import { getAwsQuickUsage } from "./usage/aws-quick.js";
+import { getJetBrainsUsage } from "./usage/jetbrains.js";
 import { getCommandCodeUsage } from "./usage/commandcode.js";
+import { getClinepassUsage } from "./usage/clinepass.js";
+import { getSyntheticUsage } from "./usage/synthetic.js";
+import { getDeepRelayUsage } from "./usage/deeprelay.js";
+import { getOpenDesignUsage } from "./usage/opendesign.js";
 import { getCustomCreditsUsage, isCustomQuotaProvider } from "./usage/customCredits.js";
 import {
   getIflowUsage,
@@ -40,36 +47,43 @@ import {
 // provider → usage handler (ctx carries every arg each handler needs)
 const USAGE_HANDLERS = {
   github: (c) => getGitHubUsage(c.accessToken, c.providerSpecificData, c.proxyOptions),
-  "gemini-cli": (c) => getGeminiUsage(c.accessToken, c.providerDataWithProjectId, c.proxyOptions),
+  "gc": (c) => getGeminiUsage(c.accessToken, c.providerDataWithProjectId, c.proxyOptions),
   antigravity: (c) => getAntigravityUsage(c.accessToken, c.providerSpecificData, c.proxyOptions),
   claude: (c) => getClaudeUsage(c.accessToken, c.proxyOptions, { force: c.force }),
   codex: (c) => getCodexUsage(c.accessToken, c.proxyOptions),
   kiro: (c) => getKiroUsage(c.accessToken, c.providerSpecificData, c.proxyOptions),
   qoder: (c) => getQoderUsageFor(c),
-  "qoder-cn": (c) => getQoderUsageFor(c),
+  "qdcn": (c) => getQoderUsageFor(c),
   iflow: (c) => getIflowUsage(c.accessToken),
   ollama: (c) => getOllamaUsage(c.apiKey, c.providerSpecificData, c.proxyOptions),
   // OAuth connections store the coding-plan key on accessToken (no apiKey)
   glm: (c) => getGlmUsage(c.apiKey || c.accessToken, c.provider, c.proxyOptions),
-  "glm-cn": (c) => getGlmUsage(c.apiKey || c.accessToken, c.provider, c.proxyOptions),
+  "glmcn": (c) => getGlmUsage(c.apiKey || c.accessToken, c.provider, c.proxyOptions),
   minimax: (c) => getMiniMaxUsage(c.apiKey, c.provider, c.proxyOptions),
-  "minimax-cn": (c) => getMiniMaxUsage(c.apiKey, c.provider, c.proxyOptions),
+  "minimaxcn": (c) => getMiniMaxUsage(c.apiKey, c.provider, c.proxyOptions),
   // MiniMax Code (mcode) credits lane — signed account API + plan windows
-  "minimax-code": (c) => getMiniMaxCodeUsage(c),
-  "minimax-code-global": (c) => getMiniMaxCodeUsage(c),
-  "vercel-ai-gateway": (c) => getVercelAiGatewayUsage(c.apiKey, c.proxyOptions),
-  "codebuddy-cn": (c) => getCodeBuddyCnUsage(c.accessToken, c.apiKey, c.providerSpecificData, c.proxyOptions),
-  "codebuddy-intl": (c) => getCodeBuddyIntlUsage(c.accessToken, c.apiKey, c.providerSpecificData, c.proxyOptions),
-  "grok-cli": (c) => getGrokCliUsage(c.accessToken, c.providerSpecificData, c.proxyOptions),
+  "mm": (c) => getMiniMaxCodeUsage(c),
+  "mmg": (c) => getMiniMaxCodeUsage(c),
+  "vercel": (c) => getVercelAiGatewayUsage(c.apiKey, c.proxyOptions),
+  "cbcn": (c) => getCodeBuddyCnUsage(c.accessToken, c.apiKey, c.providerSpecificData, c.proxyOptions),
+  "cbai": (c) => getCodeBuddyIntlUsage(c.accessToken, c.apiKey, c.providerSpecificData, c.proxyOptions),
+  "gcli": (c) => getGrokCliUsage(c.accessToken, c.providerSpecificData, c.proxyOptions),
   kimi: (c) => getKimiUsage(c.accessToken, c.apiKey, c.proxyOptions, c.providerSpecificData),
-  "opencode-go": (c) => getOpenCodeGoUsage(c.apiKey, c.proxyOptions),
-  "opencode-zen": (c) => getOpenCodeZenUsage(c.apiKey, c.proxyOptions),
+  "ocg": (c) => getOpenCodeGoUsage(c.apiKey, c.proxyOptions),
+  "ocz": (c) => getOpenCodeZenUsage(c.apiKey, c.proxyOptions),
   deepseek: (c) => getDeepseekUsage(c.apiKey, c.proxyOptions),
   groq: (c) => getGroqUsage(c.apiKey, c.proxyOptions),
   zed: (c) => getZedUsage(c.accessToken, c.providerSpecificData, c.proxyOptions),
-  "xiaomi-mimo": (c) => getXiaomiMimoUsage(c.accessToken, c.providerSpecificData, c.proxyOptions),
+  freepi: (c) => getFreePiUsage(c.accessToken || c.apiKey, c.proxyOptions),
+  "aq": (c) => getAwsQuickUsage(c.accessToken, c.providerSpecificData, c.proxyOptions),
+  jetbrains: (c) => getJetBrainsUsage(c, c.proxyOptions),
+  "mimo": (c) => getXiaomiMimoUsage(c.accessToken, c.providerSpecificData, c.proxyOptions),
   commandcode: (c) => getCommandCodeUsage(c.apiKey, c.proxyOptions),
   cursor: (c) => getCursorUsage(c.accessToken, c.providerSpecificData, c.proxyOptions),
+  synthetic: (c) => getSyntheticUsage(c.apiKey, c.proxyOptions),
+  deeprelay: (c) => getDeepRelayUsage(c.apiKey, c.proxyOptions),
+  "odg": (c) => getOpenDesignUsage(c),
+  clinepass: (c) => getClinepassUsage(c.accessToken, c.apiKey, c.proxyOptions),
 };
 
 // Qoder intl/CN share one usage path: PATs must be exchanged to a job token

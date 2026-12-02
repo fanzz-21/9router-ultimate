@@ -1,13 +1,21 @@
 export default {
-  id: "veoaifree-web",
+  id: "veoaifreeweb",
+  alias: "veoaifreeweb",
+  aliases: ["veoaifreeweb", "veo-free", "veoaifree-web"],
+  uiAlias: "veoaifreeweb",
   priority: 160,
-  alias: "veo-free",
   display: {
     name: "Veo AI Free Web",
     icon: "movie",
     color: "#EA4335",
     textIcon: "VF",
     website: "https://veoaifree.com",
+
+    notice: {
+      signupUrl: "https://veoaifree.com",
+      apiKeyUrl: "https://veoaifree.com",
+      text: "Veo AI Free web tier (VEO 3.1, Seedance, Nano Banana). No account is needed — the public endpoint is capped at about 6 requests per hour per IP, so nothing has to be pasted here; connect it and go.",
+    },
   },
   category: "apikey",
   authType: "none",

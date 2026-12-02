@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { RequestLogger, CardSkeleton, SegmentedControl } from "@/shared/components";
 import UsageStats from "@/shared/components/UsageStats";
 import RequestDetailsTab from "./components/RequestDetailsTab";
+import InsightsTab from "./components/InsightsTab";
 import ErrorClassificationTab from "./components/ErrorClassificationTab";
 import ModelLeaderboardTab from "./components/ModelLeaderboardTab";
 import TokenSavingsTab from "./components/TokenSavingsTab";
@@ -33,7 +34,7 @@ function UsageContent() {
   const [period, setPeriod] = useState("today");
 
   const tabFromUrl = searchParams.get("tab");
-  const activeTab = tabFromUrl && ["overview", "logs", "details", "errors", "leaderboard", "savings"].includes(tabFromUrl)
+  const activeTab = tabFromUrl && ["overview", "logs", "details", "errors", "leaderboard", "savings", "insights"].includes(tabFromUrl)
     ? tabFromUrl
     : "overview";
 
@@ -49,27 +50,32 @@ function UsageContent() {
       <aside className="min-w-0">
         <SegmentedControl
           options={[
-            { value: "overview", label: "Overview" },
-            { value: "details", label: "Details" },
-            { value: "errors", label: "Errors" },
-            { value: "leaderboard", label: "Leaderboard" },
-            { value: "savings", label: "Savings" },
+            { value: "overview", label: "Overview", icon: "dashboard" },
+            { value: "logs", label: "Logs", icon: "receipt_long" },
+            { value: "details", label: "Details", icon: "tune" },
+            { value: "errors", label: "Errors", icon: "error" },
+            { value: "leaderboard", label: "Leaderboard", icon: "leaderboard" },
+            { value: "savings", label: "Savings", icon: "savings" },
+            { value: "insights", label: "Insights", icon: "insights" },
           ]}
           value={activeTab}
           onChange={handleTabChange}
-          className="w-full"
+          orientation="vertical"
+          label="Usage views"
+          className="w-full sm:sticky sm:top-0"
         />
       </aside>
 
       <main className="flex min-w-0 flex-col gap-6">
         {(activeTab === "overview" || activeTab === "errors" || activeTab === "leaderboard" || activeTab === "savings") && (
-          <div className="flex justify-start sm:justify-end">
+          <div className="w-full">
             <SegmentedControl
               options={PERIODS}
               value={period}
               onChange={setPeriod}
               size="sm"
-              className="w-full sm:w-auto"
+              fill
+              label="Reporting period"
             />
           </div>
         )}
@@ -84,6 +90,7 @@ function UsageContent() {
       {activeTab === "errors" && <ErrorClassificationTab period={period} />}
       {activeTab === "leaderboard" && <ModelLeaderboardTab period={period} />}
       {activeTab === "savings" && <TokenSavingsTab period={period} />}
+      {activeTab === "insights" && <InsightsTab />}
       </main>
     </div>
   );

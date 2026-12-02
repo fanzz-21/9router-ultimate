@@ -2,7 +2,7 @@
  * OAuth Configuration Constants - static data lives in registry, re-exported here for consumers.
  */
 import { platform, arch } from "os";
-import { ANTIGRAVITY_OAUTH_CLIENT, GOOGLE_OAUTH_CLIENT } from "open-sse/providers/shared.js";
+import { ANTIGRAVITY_OAUTH_CLIENT, GOOGLE_OAUTH_CLIENT, ANTIGRAVITY_IDE_VERSION, ANTIGRAVITY_IDE_USER_AGENT } from "open-sse/providers/shared.js";
 import { PROVIDER_OAUTH, PROVIDERS as REGISTRY_PROVIDERS } from "open-sse/providers/index.js";
 
 /**
@@ -24,9 +24,12 @@ export const CLAUDE_CONFIG = { ...PROVIDER_OAUTH["claude"] };
 // Codex (OpenAI) OAuth Configuration (Authorization Code Flow with PKCE)
 export const CODEX_CONFIG = { ...PROVIDER_OAUTH["codex"] };
 
+// JetBrains AI (Grazie) OAuth Configuration (Authorization Code Flow with PKCE on loopback 62345)
+export const JETBRAINS_CONFIG = { ...PROVIDER_OAUTH["jetbrains"] };
+
 // Gemini (Google) OAuth Configuration (Standard OAuth2)
 // clientId/clientSecret from GOOGLE_OAUTH_CLIENT (shared.js) - not stored in registry
-export const GEMINI_CONFIG = { ...GOOGLE_OAUTH_CLIENT, ...PROVIDER_OAUTH["gemini-cli"] };
+export const GEMINI_CONFIG = { ...GOOGLE_OAUTH_CLIENT, ...PROVIDER_OAUTH["gc"] };
 
 // Qoder OAuth Configuration (Device Token Flow with PKCE).
 // Device tokens are long-lived (~30 days for access, ~360 for refresh).
@@ -36,7 +39,7 @@ export const GEMINI_CONFIG = { ...GOOGLE_OAUTH_CLIENT, ...PROVIDER_OAUTH["gemini
 export const QODER_CONFIG = { ...PROVIDER_OAUTH["qoder"] };
 
 // Qoder CN (qoder.com.cn) - same device flow as intl Qoder, CN endpoints.
-export const QODER_CN_CONFIG = { ...PROVIDER_OAUTH["qoder-cn"] };
+export const QODER_CN_CONFIG = { ...PROVIDER_OAUTH["qdcn"] };
 
 // iFlow OAuth Configuration (Authorization Code)
 export const IFLOW_CONFIG = { ...PROVIDER_OAUTH["iflow"] };
@@ -47,6 +50,10 @@ export const IFLOW_CONFIG = { ...PROVIDER_OAUTH["iflow"] };
 export const ANTIGRAVITY_CONFIG = {
   ...ANTIGRAVITY_OAUTH_CLIENT,
   ...PROVIDER_OAUTH["antigravity"],
+  // Hub release the provider fingerprints (see providers/shared.js). Onboarding
+  // and chat both have to quote the same version the official client does.
+  ideVersion: ANTIGRAVITY_IDE_VERSION,
+  loadCodeAssistUserAgent: ANTIGRAVITY_IDE_USER_AGENT,
   loadCodeAssistClientMetadata: JSON.stringify({ ideType: 9, platform: getOAuthPlatformEnum(), pluginType: 2 }),
 };
 
@@ -115,21 +122,27 @@ export const CLINEPASS_CONFIG = { ...PROVIDER_OAUTH["clinepass"] };
 export const GITLAB_CONFIG = { ...PROVIDER_OAUTH["gitlab"] };
 
 // CodeBuddy (Tencent) OAuth Configuration (Browser OAuth Polling Flow)
-export const CODEBUDDY_CONFIG = { ...PROVIDER_OAUTH["codebuddy-cn"] };
+export const CODEBUDDY_CONFIG = { ...PROVIDER_OAUTH["cbcn"] };
 
-// CodeBuddy International - same shape as CN, .ai domain (mirror of codebuddy-cn).
-export const CODEBUDDY_INTL_CONFIG = { ...PROVIDER_OAUTH["codebuddy-intl"] };
+// CodeBuddy International - same shape as CN, .ai domain (mirror of cbcn).
+export const CODEBUDDY_INTL_CONFIG = { ...PROVIDER_OAUTH["cbai"] };
 
 // Kimchi OAuth Configuration (Browser token callback flow)
 export const KIMCHI_CONFIG = { ...PROVIDER_OAUTH["kimchi"] };
 
 // Grok CLI / Grok Build OAuth Configuration (Device Code Flow)
 // Endpoint: cli-chat-proxy.grok.com - same client_id as xai, different flow + scopes
-export const GROK_CLI_CONFIG = { ...PROVIDER_OAUTH["grok-cli"] };
+export const GROK_CLI_CONFIG = { ...PROVIDER_OAUTH["gcli"] };
 
 // Muse - subscription device code flow to auth.meta.com, no refresh
 // (Meta rejects refresh_token grants; the minted Model API key never expires).
 export const MUSE_CONFIG = { ...PROVIDER_OAUTH["muse"] };
+
+export const ZCODE_CONFIG = {
+  ...PROVIDER_OAUTH["zcode"],
+  businessLoginUrl: "https://api.z.ai/api/auth/z/login",
+  clientVersion: "3.17.1",
+};
 
 // Trae (ByteDance marscode) OAuth - authorization_code flow with local callback.
 //   1) POST GetLoginGuidance {loginTraceID} → {Result.LoginHost}
@@ -212,14 +225,6 @@ export const WINDSURF_CONFIG = {
 // refresh grant).
 export const GLM_OAUTH_CONFIG = { ...PROVIDER_OAUTH["glm"] };
 
-// ZCode (Z.ai / BigModel) start-plan lane - business JWT exchange + coding-plan
-// minting. Mirrors the desktop client's ZCode config (clientVersion 3.17.x).
-export const ZCODE_CONFIG = {
-  ...PROVIDER_OAUTH["zcode"],
-  businessLoginUrl: "https://api.z.ai/api/auth/z/login",
-  clientVersion: "3.17.1",
-};
-
 // Zed hosted LLM aggregator - RSA keypair native-app auth (NOT OAuth).
 // Client generates ephemeral RSA-2048 keypair; user signs in at zed.dev/native_app_signin;
 // Zed redirects to local callback with access_token RSA-encrypted against our public key.
@@ -250,9 +255,9 @@ export const OAUTH_TIMEOUT = 300000;
 export const PROVIDERS = {
   CLAUDE: "claude",
   CODEX: "codex",
-  GEMINI: "gemini-cli",
+  GEMINI: "gc",
   QODER: "qoder",
-  QODER_CN: "qoder-cn",
+  QODER_CN: "qdcn",
   IFLOW: "iflow",
   ANTIGRAVITY: "antigravity",
   OPENAI: "openai",
@@ -265,10 +270,10 @@ export const PROVIDERS = {
   CLINE: "cline",
   CLINEPASS: "clinepass",
   GITLAB: "gitlab",
-  CODEBUDDY: "codebuddy-cn",
-  CODEBUDDY_INTL: "codebuddy-intl",
+  CODEBUDDY: "cbcn",
+  CODEBUDDY_INTL: "cbai",
   KIMCHI: "kimchi",
-  GROK_CLI: "grok-cli",
+  GROK_CLI: "gcli",
   TRAE: "trae",
   WINDSURF: "windsurf",
   GLM: "glm",

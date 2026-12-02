@@ -16,6 +16,7 @@ import { handleChatCore } from "open-sse/handlers/chatCore.js";
 import { resolvePromptInjectionPlan } from "@/lib/db/repos/promptInjectionRepo";
 import { recordPromptInjectionFire } from "@/lib/db/repos/promptInjectionStatsRepo";
 import { applyLockedSampling } from "@/lib/promptInjection/normalize";
+import { recordPhase } from "open-sse/utils/overheadTracker.js";
 import { DEFAULT_HEADROOM_URL } from "@/lib/headroom/detect";
 import { getTransform as getPxpipeTransform } from "@/lib/pxpipe/loader.js";
 import { appendPxpipeEvent } from "@/lib/pxpipe/events.js";
@@ -23,6 +24,9 @@ import { errorResponse, unavailableResponse, maskHiddenError } from "open-sse/ut
 import { upstreamResponseHeaders } from "open-sse/utils/upstreamHeaders.js";
 import { handleComboChat, handleFusionChat, detectRequiredCapabilities } from "open-sse/services/combo.js";
 import { augmentModelsWithCapacityAdapter, withCapacityAdapterStripping, getActiveAdapterStrategy } from "open-sse/services/capacityAdapter.js";
+import { getKeyAccessContext, enforceKeyAccess, filterAdapterModels } from "../services/keyAccess.js";
+import { resolveSmartChoice } from "../services/systemoneRouter.js";
+import { resolveSessionIdentity } from "open-sse/utils/sessionManager.js";
 import { handleBypassRequest } from "open-sse/utils/bypassHandler.js";
 import { HTTP_STATUS } from "open-sse/config/runtimeConfig.js";
 import { OPENCODE_FALLBACK_BUDGET_MS, GENERIC_FALLBACK_BUDGET_MS } from "open-sse/config/errorConfig.js";
@@ -38,7 +42,8 @@ import { stripModelContextMarker } from "open-sse/utils/modelMarkers.js";
  * Supports: OpenAI, Claude, Gemini, OpenAI Responses API formats
  * Format detection and translation handled by translator
  */
-async function _handleChat(request, clientRawRequest = null) {
+async function _handleChat(request, clientRawRequest = null, options = {}) {
+  const __phaseStart = performance.now();
   let body;
   try {
     body = await request.json();
@@ -62,6 +67,11 @@ async function _handleChat(request, clientRawRequest = null) {
   let { model: modelStr, contextMarker } = stripModelContextMarker(body.model);
   if (contextMarker) body.model = modelStr;
 
+  // Stable per-conversation identity; smart routing keeps a conversation on the
+  // model it picked so a session does not bounce between members each turn.
+  const session = resolveSessionIdentity({ headers: clientRawRequest?.headers, body });
+  const sessionId = session?.sessionId || null;
+
 
   // Request summary is emitted as the unified "▶" line in chatCore (has fmt/thinking/account)
 
@@ -80,9 +90,11 @@ async function _handleChat(request, clientRawRequest = null) {
     return errorResponse(HTTP_STATUS.BAD_REQUEST, "Missing model");
   }
 
-  // Enforce API key if provided or if required by settings
+  // Enforce API key if provided or if required by settings. The dashboard chat
+  // console is signed in with a session and never holds a key: treating it as a
+  // remote client would force the administrator to mint one just to try a model.
   const settings = await getSettings();
-  if (settings.requireApiKey && !apiKey) {
+  if (settings.requireApiKey && !apiKey && !options.dashboardSession) {
     if (shouldLogAuthFailure("chat", getClientIp(request), null)) {
       log.warn("AUTH", "Missing API key (requireApiKey=true)");
     }
@@ -128,6 +140,15 @@ async function _handleChat(request, clientRawRequest = null) {
     }
   }
 
+  // Per-key access control: a restricted key may call only its listed combos and
+  // models. Checked once on the requested target, before bypass, combo expansion
+  // and any credential lookup; an allowed combo grants the members it routes to.
+  const keyAccess = await getKeyAccessContext(request);
+  const keyAccessDenied = await enforceKeyAccess(keyAccess, modelStr);
+  if (keyAccessDenied) return keyAccessDenied;
+  // Waterfall hop 1: key resolution + quota gate, up to the first model decision.
+  recordPhase("gate", performance.now() - __phaseStart);
+
   // Bypass naming/warmup requests before combo rotation to avoid wasting rotation slots
   const userAgent = request?.headers?.get("user-agent") || "";
   const bypassResponse = handleBypassRequest(body, modelStr, userAgent, !!settings.ccFilterNaming);
@@ -155,11 +176,30 @@ async function _handleChat(request, clientRawRequest = null) {
   const comboModels = await getComboModels(comboEntryName);
 
   if (comboModels) {
+    // Per-combo daily money cap. Checked here, before any rotation slot or
+    // credential is spent, so an over-budget combo costs nothing to refuse.
+    try {
+      const { getComboCostState } = await import("@/lib/db/repos/combosRepo.js");
+      const cap = await getComboCostState(comboEntryName);
+      if (cap && cap.dailyCostLimit > 0 && cap.spent >= cap.dailyCostLimit) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              message: `Combo "${comboEntryName}" reached its daily spend cap of $${cap.dailyCostLimit.toFixed(2)} (spent $${cap.spent.toFixed(4)}).`,
+              type: "cost_limit_exceeded",
+              code: "combo_daily_cost_cap",
+            },
+          }),
+          { status: 429, headers: { "Content-Type": "application/json" } }
+        );
+      }
+    } catch { /* cap check is best-effort; never block routing on it */ }
+
     // Check for combo-specific strategy first, fallback to global
     const comboStrategies = settings.comboStrategies || {};
     const comboSpecificStrategy = comboStrategies[comboEntryName]?.fallbackStrategy;
     const comboStrategy = comboSpecificStrategy || settings.comboStrategy || "fallback";
-    const augmentedModels = augmentModelsWithCapacityAdapter(comboModels, requiredCapabilities, settings);
+    const augmentedModels = await filterAdapterModels(keyAccess, augmentModelsWithCapacityAdapter(comboModels, requiredCapabilities, settings), comboModels);
     const adapterAdded = augmentedModels.filter((m) => !comboModels.includes(m));
 
     if (comboStrategy === "fusion") {
@@ -194,13 +234,22 @@ async function _handleChat(request, clientRawRequest = null) {
       log,
       comboName: comboEntryName,
       comboStrategy,
-      comboStickyLimit
+      comboStickyLimit,
+      sessionId,
+      smartPolicy: comboStrategies[comboEntryName]?.smartPolicy || "smart",
+      sessionSticky: comboStrategies[comboEntryName]?.sessionSticky !== false,
+      confidenceThreshold: typeof comboStrategies[comboEntryName]?.confidenceThreshold === "number"
+        ? comboStrategies[comboEntryName].confidenceThreshold
+        : 0.8,
+      resolveSmartChoice: comboStrategy === "smart"
+        ? (b, m) => resolveSmartChoice({ body: b, models: m, routerModel: comboStrategies[comboEntryName]?.routerModel, log })
+        : null,
     });
   }
 
   // Single model request - may still switch to a capacity-adapter model if the
   // target lacks a capability the request needs (e.g. no vision, request has an image).
-  const soloAugmented = augmentModelsWithCapacityAdapter([modelStr], requiredCapabilities, settings);
+  const soloAugmented = await filterAdapterModels(keyAccess, augmentModelsWithCapacityAdapter([modelStr], requiredCapabilities, settings), [modelStr]);
   if (soloAugmented.length > 1) {
     const adapterAdded = soloAugmented.filter((m) => m !== modelStr);
     log.info("CHAT", `Capacity adapter for [${[...requiredCapabilities].join(",")}] on "${modelStr}" → trying ${soloAugmented.join(", ")}`);
@@ -224,6 +273,14 @@ async function _handleChat(request, clientRawRequest = null) {
  * Handle single model chat request
  */
 async function handleSingleModelChat(body, modelStr, clientRawRequest = null, request = null, apiKey = null, requestedModel = null) {
+  // Conversation identity drives affinity (which account a conversation sticks
+  // to). This path used to reference the identifier declared in _handleChat, so
+  // every single-model request threw ReferenceError: sessionId is not defined.
+  const session = resolveSessionIdentity({ headers: clientRawRequest?.headers, body });
+  const sessionId = session?.sessionId || null;
+  // phase clock for waterfall hops; declared here too because this function is
+  // called from the single-model path, not from _handleChat's scope.
+  const __phaseStart = performance.now();
   const modelInfo = await getModelInfo(modelStr);
 
   // If provider is null, this might be a combo name - check and handle.
@@ -280,6 +337,8 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       }
 
       const comboStickyLimit = chatSettings.comboStickyRoundRobinLimit;
+      const nestedSession = resolveSessionIdentity({ headers: clientRawRequest?.headers, body });
+      const nestedComboCfg = comboStrategies[comboEntryName] || {};
       log.info("CHAT", `Combo "${comboEntryName}" with ${augmentedModels.length} models (strategy: ${comboStrategy}, sticky: ${comboStickyLimit})`);
       return handleComboChat({
         body,
@@ -289,9 +348,16 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
           adapterAdded
         ),
         log,
-        comboName: modelStr,
+        comboName: comboEntryName,
         comboStrategy,
-        comboStickyLimit
+        comboStickyLimit,
+        sessionId: nestedSession?.sessionId || null,
+        smartPolicy: nestedComboCfg.smartPolicy || "smart",
+        sessionSticky: nestedComboCfg.sessionSticky !== false,
+        confidenceThreshold: typeof nestedComboCfg.confidenceThreshold === "number" ? nestedComboCfg.confidenceThreshold : 0.8,
+        resolveSmartChoice: comboStrategy === "smart"
+          ? (b, m) => resolveSmartChoice({ body: b, models: m, routerModel: nestedComboCfg.routerModel, log })
+          : null
       });
     }
     log.warn("CHAT", "Invalid model format", { model: modelStr });
@@ -414,7 +480,10 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
   const fallbackDeadlineMs = Date.now() + (provider === "opencode" ? OPENCODE_FALLBACK_BUDGET_MS : GENERIC_FALLBACK_BUDGET_MS);
 
   while (true) {
-    const credentials = await getProviderCredentials(provider, excludeConnectionIds, model, { requestedModel: requestedModel || model });
+    const credentials = await getProviderCredentials(provider, excludeConnectionIds, model, {
+        requestedModel: requestedModel || model,
+        conversationKey: sessionId,
+      });
 
     // All accounts unavailable
     if (!credentials || credentials.allRateLimited) {
@@ -426,6 +495,17 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       }
       if (excludeConnectionIds.size === 0) {
         log.warn("AUTH", `No active credentials for provider: ${provider}`);
+        // A caller may still pin an old prefixed id ("ccode/foo") after that
+        // provider was retired. When the bare name resolves (alias/combo), serve
+        // it instead of a 404 that looks like a routing bug. One hop only.
+        const bareName = modelStr.includes("/") ? modelStr.slice(modelStr.indexOf("/") + 1) : "";
+        if (bareName && bareName !== modelStr && !requestedModel) {
+          const fallbackModels = await getComboModels(bareName);
+          if (fallbackModels && fallbackModels.length) {
+            log.warn("CHAT", `No credentials for ${modelStr}; serving ${bareName} instead`);
+            return handleSingleModelChat(body, bareName, clientRawRequest, request, apiKey);
+          }
+        }
         return errorResponse(HTTP_STATUS.NOT_FOUND, `No credentials are serving ${calledModel} right now`, null, hideErr);
       }
       log.warn("CHAT", "No more accounts available", { provider });
@@ -447,7 +527,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
     const refreshedCredentials = await checkAndRefreshToken(provider, credentials);
 
     // Ensure real project ID is available for providers that need it (P0 fix: cold miss)
-    if ((provider === "antigravity" || provider === "gemini-cli") && !refreshedCredentials.projectId) {
+    if ((provider === "antigravity" || provider === "gc") && !refreshedCredentials.projectId) {
       const pid = await getProjectIdForConnection(credentials.connectionId, refreshedCredentials.accessToken, provider);
       if (pid) {
         refreshedCredentials.projectId = pid;
@@ -458,6 +538,8 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
 
     // Use shared chatCore
     const providerThinking = (chatSettings.providerThinking || {})[provider] || null;
+    // Waterfall hop 2: combo/model resolution + credential pick, before upstream.
+    recordPhase("route", performance.now() - __phaseStart);
     const result = await handleChatCore({
       body: applyLockedSampling({ ...body, model: `${provider}/${effectiveModel}` }, promptInjection.sampling),
       modelInfo: { provider, model: effectiveModel },
@@ -486,6 +568,8 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
       cavemanEnabled: !!chatSettings.cavemanEnabled,
       cavemanLevel: chatSettings.cavemanLevel || "full",
       ponytailEnabled: !!chatSettings.ponytailEnabled,
+      customPromptEnabled: !!chatSettings.customPromptEnabled,
+      customPrompt: chatSettings.customPrompt || "",
       ponytailLevel: chatSettings.ponytailLevel || "full",
       pxpipeEnabled: !!chatSettings.pxpipeEnabled,
       pxpipeMinChars: chatSettings.pxpipeMinChars,
@@ -585,8 +669,8 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
  * Public entry: every error body leaving this handler passes through the
  * Hide Raw Errors mask, so no branch can leak an upstream message.
  */
-export async function handleChat(request, clientRawRequest = null) {
-  const response = await _handleChat(request, clientRawRequest);
+export async function handleChat(request, clientRawRequest = null, options = {}) {
+  const response = await _handleChat(request, clientRawRequest, options);
   if (!response || response.status < 400) return response;
   const settings = await getSettings();
   return maskHiddenError(response, Boolean(settings?.hideError));

@@ -82,6 +82,29 @@ function ModelChoiceRow({ checked, onClick, title, children }) {
 import { parseSearchQuery, matchesSearch } from "@/shared/utils/modelSearchFilter";
 import { getDeactivatedProviderIds } from "@/shared/utils/connectionStatus";
 
+// Same labels the provider menu uses for a service, so a provider's header reads
+// the same whether it is picked from Providers or from a CLI tool's model list.
+const MEDIA_KIND_LABELS = {
+  llm: "Chat",
+  embedding: "Embedding",
+  image: "Image",
+  imageToText: "Img2Text",
+  tts: "TTS",
+  stt: "STT",
+  webSearch: "Search",
+  webFetch: "Fetch",
+  video: "Video",
+  music: "Music",
+  systemone: "S1",
+};
+
+function getServiceKinds(providerId, isCustom) {
+  if (isCustom) return ["llm"]; // compatible nodes are LLM-only
+  const info = AI_PROVIDERS[providerId] || WEB_COOKIE_PROVIDERS[providerId];
+  const kinds = info?.serviceKinds;
+  return Array.isArray(kinds) && kinds.length > 0 ? kinds : ["llm"];
+}
+
 // Provider order: OAuth first, then Free Tier, then API Key (matches dashboard/providers)
 const PROVIDER_ORDER = [
   ...Object.keys(OAUTH_PROVIDERS),
@@ -442,7 +465,7 @@ export default function ModelSelectModal({
     sortedProviderIds.forEach((providerId) => {
       const alias = getProviderAlias(providerId);
       // Web-cookie providers live in their own registry bucket; without it the
-      // heading fell back to the storage alias ("gemini-web") and their real
+      // heading fell back to the storage alias ("gweb") and their real
       // model list never reached the picker.
       const registryInfo = allProviders[providerId] || WEB_COOKIE_PROVIDERS[providerId];
       // An unregistered compatible node used to head its group with the raw id.
@@ -1110,13 +1133,14 @@ export default function ModelSelectModal({
             <div key={providerId}>
               {/* Provider header */}
               <div className="flex items-center gap-1.5 mb-1.5 sticky top-0 bg-surface py-0.5 z-10">
-                <ProviderIcon
-                  src={`/providers/${providerId}.png`}
-                  alt={group.name}
-                  size={14}
-                  fallbackText={(group.name || providerId).slice(0, 2).toUpperCase()}
-                  fallbackColor={group.color}
-                />
+                <span className="provider-logo-frame flex size-6 shrink-0 items-center justify-center p-0.5">
+                  <ProviderIcon
+                    src={`/providers/v10/${providerId}.png`}
+                    alt={group.name}
+                    size={14}
+                    fallbackText={(group.name || providerId).slice(0, 2).toUpperCase()}
+                    fallbackColor={group.color} framed={false} />
+                </span>
                 {allowProviderWildcard ? (
                   <button
                     type="button"
@@ -1155,6 +1179,21 @@ export default function ModelSelectModal({
                     · {disabledCountFor(providerId, group.alias)} disabled
                   </span>
                 )}
+                <span className="ml-auto flex shrink-0 items-center gap-1">
+                  {getServiceKinds(providerId, group.isCustom).map((kind) => (
+                    <span
+                      key={kind}
+                      className={`border border-[#191817] px-1 py-px text-[9px] font-bold uppercase leading-none ${
+                        kindFilter === kind ? "bg-[#fff1bf]" : "bg-[#fffdf8]"
+                      }`}
+                    >
+                      {MEDIA_KIND_LABELS[kind] || kind}
+                    </span>
+                  ))}
+                  <span className="text-[10px] text-text-muted">
+                    {filteredActiveProviders.filter((p) => p.provider === providerId).length || 0} Connected
+                  </span>
+                </span>
               </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
