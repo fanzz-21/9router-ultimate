@@ -131,7 +131,7 @@ export async function createApiKey(name, machineId, options = {}) {
   apiKey.access = keyAccessFromColumns(0, "");
   if (options.access !== undefined) {
     const cols = keyAccessToColumns(options.access);
-    apiKey.access = keyAccessFromColumns(cols.restricted, cols.allow);
+    apiKey.access = keyAccessFromColumns(cols.accessRestricted, cols.accessAllow);
   }
   const accessCols = keyAccessToColumns(apiKey.access);
   db.run(
@@ -164,8 +164,8 @@ export async function createApiKey(name, machineId, options = {}) {
       apiKey.systemPrompt,
       permStr,
       apiKey.createdBy,
-      accessCols.restricted,
-      accessCols.allow,
+      accessCols.accessRestricted,
+      accessCols.accessAllow,
     ]
   );
   return apiKey;
@@ -208,8 +208,8 @@ export async function updateApiKey(id, data) {
         merged.systemPrompt || "",
         permStr,
         merged.createdBy || "",
-        accessCols.restricted,
-        accessCols.allow,
+        accessCols.accessRestricted,
+        accessCols.accessAllow,
         id,
       ]
     );

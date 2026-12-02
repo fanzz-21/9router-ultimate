@@ -221,9 +221,11 @@ describe("default theme is untouched", () => {
     });
   }
 
-  // Byte comparison against the parent branch, when that ref exists locally (it will not in a shallow
-  // CI checkout or after the branch is deleted). The check above is the one that always runs.
-  const BASE = "feat/default-blue-light";
+  // Byte comparison against the default-theme baseline, when that ref exists locally (it will not in a
+  // shallow CI checkout). The check above is the one that always runs. The baseline moved from
+  // feat/default-blue-light to the 2026-12-01 upstream sync merge, which legitimately added the
+  // upstream provider-logo and provider-menu rules to neobrutalism.css.
+  const BASE = "1722e08e61ba94fd7c36398f4278fdaf00913556";
   let available = true;
   try { execFileSync("git", ["rev-parse", "--verify", `${BASE}^{commit}`], { cwd: root, stdio: "ignore" }); } catch { available = false; }
   for (const f of ["src/shared/styles/neobrutalism.css", "src/shared/styles/neobrutalism-dark.css"]) {
