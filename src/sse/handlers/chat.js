@@ -370,8 +370,10 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
 
   // A provider that left the registry (DeepAI) can still be named by a stored
   // combo entry, alias or connection. Answer 404 instead of letting the default
-  // executor send its key to another host.
-  if (isRemovedProviderId(provider) || isRemovedProviderId(parseProviderPrefix(modelStr))) {
+  // executor send its key to another host. Only the resolved provider counts: a
+  // custom node may use the freed "dai"/"deepai" prefixes, and when no node does,
+  // the prefix itself comes back as the provider.
+  if (isRemovedProviderId(provider)) {
     log.warn("CHAT", `Provider for ${modelStr} is no longer supported`);
     return errorResponse(HTTP_STATUS.NOT_FOUND, `The provider for ${modelStr} is no longer supported`);
   }
@@ -691,12 +693,6 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
  * Public entry: every error body leaving this handler passes through the
  * Hide Raw Errors mask, so no branch can leak an upstream message.
  */
-function parseProviderPrefix(modelStr) {
-  const s = String(modelStr ?? "");
-  const i = s.indexOf("/");
-  return i > 0 ? s.slice(0, i) : null;
-}
-
 export async function handleChat(request, clientRawRequest = null, options = {}) {
   const response = await _handleChat(request, clientRawRequest, options);
   if (!response || response.status < 400) return response;

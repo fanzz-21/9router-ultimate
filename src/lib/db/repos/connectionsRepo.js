@@ -73,8 +73,17 @@ function connToRow(c) {
   };
 }
 
-function upsert(db, c) {
+// `keepStoredProvider` is for rows that already exist: a row stored under a
+// pre-rename id ("minimax-code") keeps that spelling when the saved object only
+// carries its canonical form ("mm"), so a token refresh or health update does
+// not rewrite the column and a rollback to an older build still finds the row.
+// An explicit change to a different provider is written as given.
+function upsert(db, c, { keepStoredProvider = false } = {}) {
   const r = connToRow(c);
+  if (keepStoredProvider) {
+    const stored = db.get(`SELECT provider FROM providerConnections WHERE id = ?`, [c.id])?.provider;
+    if (stored && stored !== r.provider && canonicalProviderId(stored) === r.provider) r.provider = stored;
+  }
   db.run(
     `INSERT INTO providerConnections(id, provider, authType, name, email, priority, isActive, data, createdAt, updatedAt)
      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -227,7 +236,7 @@ export async function createProviderConnection(input) {
       }
       const normalized = resetHealthStateOnActivation(existing, data);
       const merged = { ...existing, ...normalized, updatedAt: now };
-      upsert(db, merged);
+      upsert(db, merged, { keepStoredProvider: true });
       result = merged;
       return;
     }
@@ -285,7 +294,7 @@ export async function updateProviderConnection(id, data) {
     const existing = rowToConn(row);
     const normalized = resetHealthStateOnActivation(existing, data);
     const merged = { ...existing, ...normalized, updatedAt: new Date().toISOString() };
-    upsert(db, merged);
+    upsert(db, merged, { keepStoredProvider: true });
     if (data.priority !== undefined) reorderInTx(db, existing.provider);
     result = merged;
   });
@@ -343,7 +352,7 @@ export async function cleanupProviderConnections() {
         cleaned++;
         dirty = true;
       }
-      if (dirty) upsert(db, conn);
+      if (dirty) upsert(db, conn, { keepStoredProvider: true });
     }
   });
   return cleaned;

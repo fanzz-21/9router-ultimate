@@ -171,6 +171,24 @@ describe("legacy provider ids and removed providers through handleChat", () => {
       expect(calls[0].body.messages[0]).toEqual({ role: "system", content: "Answer in French." });
     });
 
+    it("keeps the stored provider spelling when the row is saved again", async () => {
+      const ctx = await setup();
+      cleanup = ctx.cleanup;
+      const conn = await ctx.connectLegacy("minimax-code");
+      const { getAdapter } = await import("@/lib/db/driver.js");
+      const stored = async () => (await getAdapter()).get(`SELECT provider FROM providerConnections WHERE id = ?`, [conn.id]).provider;
+
+      // token refresh, health update and priority change all go through updateProviderConnection
+      await ctx.updateProviderConnection(conn.id, { accessToken: "new-token", testStatus: "active" });
+      await ctx.updateProviderConnection(conn.id, { priority: 1 });
+      expect(await stored()).toBe("minimax-code");
+      expect((await ctx.getProviderConnectionById(conn.id)).provider).toBe("mm");
+
+      // an explicit move to another provider is still written
+      await ctx.updateProviderConnection(conn.id, { provider: "qdcn" });
+      expect(await stored()).toBe("qdcn");
+    });
+
     it("keeps custom node ids untouched", async () => {
       const ctx = await setup();
       cleanup = ctx.cleanup;
@@ -193,6 +211,34 @@ describe("legacy provider ids and removed providers through handleChat", () => {
         const out = await ctx.chat(model);
         expect(out.status, model).toBe(404);
         expect(out.text).toMatch(/no longer supported/);
+      }
+      expect(calls).toHaveLength(0);
+    });
+
+    it("routes a custom node that uses the freed dai and deepai prefixes", async () => {
+      const ctx = await setup();
+      cleanup = ctx.cleanup;
+      for (const prefix of ["dai", "deepai"]) {
+        calls.length = 0;
+        const node = { ...NODE, id: `openai-compatible-chat-${prefix}`, name: `${prefix} node`, prefix };
+        await ctx.createProviderNode(node);
+        await ctx.connect(node.id);
+
+        const out = await ctx.chat(`${prefix}/some-model`);
+        expect(out.status, prefix).toBe(200);
+        expect(calls, prefix).toHaveLength(1);
+        expect(calls[0], prefix).toMatchObject({ provider: node.id, model: "some-model" });
+      }
+    });
+
+    it("still answers 404 for dai/ and deepai/ when a custom node exists but has no credentials for it", async () => {
+      const ctx = await setup();
+      cleanup = ctx.cleanup;
+      await ctx.createProviderNode({ ...NODE, id: "openai-compatible-chat-other", prefix: "other" });
+      await ctx.connect("deepai");
+      for (const model of ["dai/standard", "deepai/standard"]) {
+        const out = await ctx.chat(model);
+        expect(out.status, model).toBe(404);
       }
       expect(calls).toHaveLength(0);
     });

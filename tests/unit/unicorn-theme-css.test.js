@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 
 const root = resolve(__dirname, "../..");
@@ -221,17 +221,20 @@ describe("default theme is untouched", () => {
     });
   }
 
-  // Byte comparison against the default-theme baseline, when that ref exists locally (it will not in a
-  // shallow CI checkout). The check above is the one that always runs. The baseline moved from
-  // feat/default-blue-light to the 2026-12-01 upstream sync merge, which legitimately added the
-  // upstream provider-logo and provider-menu rules to neobrutalism.css.
-  const BASE = "1722e08e61ba94fd7c36398f4278fdaf00913556";
-  let available = true;
-  try { execFileSync("git", ["rev-parse", "--verify", `${BASE}^{commit}`], { cwd: root, stdio: "ignore" }); } catch { available = false; }
-  for (const f of ["src/shared/styles/neobrutalism.css", "src/shared/styles/neobrutalism-dark.css"]) {
-    it.skipIf(!available)(`${f} is identical to ${BASE}`, () => {
-      const base = execFileSync("git", ["show", `${BASE}:${f}`], { cwd: root, encoding: "utf8", maxBuffer: 1 << 24 });
-      expect(read(f)).toBe(base);
+  // Byte comparison against a pinned SHA-256 of each default-theme file. A content hash survives
+  // rebase and squash and needs no git history, so it runs in a shallow CI checkout too. Adding a
+  // Unicorn rule to these files (or any other edit) fails it. When a default-theme change is
+  // intended (for example an upstream sync), review the diff and update the hash below. The
+  // baseline is the 2026-12-01 upstream sync, which added the upstream provider-logo and
+  // provider-menu rules to neobrutalism.css.
+  const PINNED_SHA256 = {
+    "src/shared/styles/neobrutalism.css": "2a1c9a704c29d58d63a21d5fd1ddd258b69c5f40e31e17b0893220625c62c1e9",
+    "src/shared/styles/neobrutalism-dark.css": "32ec9485128b76d2b218c937c1753abbaff849f5346c365f8638fcf8fd33898b",
+  };
+  for (const [f, hash] of Object.entries(PINNED_SHA256)) {
+    it(`${f} matches its pinned content hash`, () => {
+      const actual = createHash("sha256").update(readFileSync(resolve(root, f))).digest("hex");
+      expect(actual).toBe(hash);
     });
   }
 });
