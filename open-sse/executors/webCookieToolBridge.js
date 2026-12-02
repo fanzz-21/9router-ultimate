@@ -320,7 +320,7 @@ export function parseToolCallReply(text) {
     }
   }
 
-  // Fallback: check for shorthand inline patterns common in DeepAI / LLMs:
+  // Fallback: check for shorthand inline patterns web chat models emit:
   // e.g. "tool_call tool=sh, cmd=\"echo 'Hello World'\""
   // or "tool_call: sh(cmd=\"echo 'Hello World'\")"
   if (!calls.length) {
@@ -347,7 +347,7 @@ export function parseToolCallReply(text) {
       // Shorthand inline tool_call lines
       .replace(/^[ \t]*tool_call\s+(?:tool=)?[a-zA-Z0-9_\-\.]+.*$/gim, "")
       .replace(/^[ \t]*tool_call\s*[:=].*$/gim, "")
-      // DeepAI answers with no fence at all: just "tool_call" on its own line
+      // Some web chats answer with no fence at all: just "tool_call" on its own line
       // above the JSON payload, which the JSON fallback still recovers.
       .replace(/^[ \t]*tool_call[ \t]*\r?\n?/gm, "")
       .replace(/\{\s*"name"\s*:\s*"[^"]*"[\s\S]*?\}\s*$/g, "")

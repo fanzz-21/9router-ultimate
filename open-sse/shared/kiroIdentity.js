@@ -27,7 +27,12 @@ import {
   KIRO_AGENT_OS,
   KIRO_AGENT_OS_VERSION,
   KIRO_NODE_VERSION,
+  KIRO_SDK_CLIENTS,
 } from "../config/kiroClient.js";
+
+// Client used when the caller does not name one: the runtime client, which is
+// what ListAvailableModels / GetUsageLimits / profile lookups use.
+const DEFAULT_KIRO_SDK_CLIENT = "runtime";
 
 /**
  * Pseudo-header name used to carry the runtime Kiro client version through the
@@ -100,6 +105,7 @@ export function kiroMachineId(credentials) {
     || credentials?.refreshToken
     || credentials?.providerSpecificData?.profileArn
     || credentials?.accessToken
+    || credentials?.apiKey
     || "kiro-anonymous";
   return createHash("sha256").update(String(seed)).digest("hex");
 }
@@ -110,15 +116,17 @@ export function kiroMachineId(credentials) {
  *
  * @param {string} machineId
  * @param {string} [version] effective client version (default KIRO_VERSION)
+ * @param {"streaming"|"runtime"} [client] AWS SDK client the call belongs to
  * @returns {string}
  */
-export function kiroUserAgent(machineId, version = KIRO_VERSION) {
+export function kiroUserAgent(machineId, version = KIRO_VERSION, client = DEFAULT_KIRO_SDK_CLIENT) {
   const v = sanitizeKiroClientVersion(version) || KIRO_VERSION;
+  const { api, metrics } = KIRO_SDK_CLIENTS[client] || KIRO_SDK_CLIENTS[DEFAULT_KIRO_SDK_CLIENT];
   return (
     `aws-sdk-js/${KIRO_RUNTIME_SDK_VERSION} ua/2.1 ` +
     `os/${KIRO_AGENT_OS}#${KIRO_AGENT_OS_VERSION} ` +
     `lang/js md/nodejs#${KIRO_NODE_VERSION} ` +
-    `api/codewhispererruntime#${KIRO_RUNTIME_SDK_VERSION} m/N,E ` +
+    `api/${api}#${KIRO_RUNTIME_SDK_VERSION} m/${metrics} ` +
     `KiroIDE-${v}-${machineId}`
   );
 }
@@ -139,15 +147,31 @@ export function kiroAmzUserAgent(machineId, version = KIRO_VERSION) {
  * Build the User-Agent / x-amz-user-agent header pair for a credential.
  * Header names are lower-case; callers that need different casing can remap.
  *
+ * The second argument accepts every shape callers use:
+ *   - a version string        buildKiroIdentityHeaders(creds, "1.9.0")
+ *   - an AWS SDK client name  buildKiroIdentityHeaders(creds, "streaming")
+ *     ("streaming" | "runtime", the serenhope/9router signature)
+ *   - an options object       buildKiroIdentityHeaders(creds, { client, version })
+ * A string that is neither a client name nor a valid version is ignored.
+ *
  * @param {object} [credentials]
- * @param {string} [explicitVersion] highest-priority version override
+ * @param {string|{client?: string, version?: string}} [clientOrVersion]
  * @returns {{ "User-Agent": string, "x-amz-user-agent": string }}
  */
-export function buildKiroIdentityHeaders(credentials, explicitVersion) {
+export function buildKiroIdentityHeaders(credentials, clientOrVersion) {
+  let explicitVersion;
+  let client = DEFAULT_KIRO_SDK_CLIENT;
+  if (clientOrVersion && typeof clientOrVersion === "object") {
+    explicitVersion = clientOrVersion.version;
+    if (Object.hasOwn(KIRO_SDK_CLIENTS, clientOrVersion.client)) client = clientOrVersion.client;
+  } else if (typeof clientOrVersion === "string") {
+    if (Object.hasOwn(KIRO_SDK_CLIENTS, clientOrVersion)) client = clientOrVersion;
+    else explicitVersion = clientOrVersion;
+  }
   const machineId = kiroMachineId(credentials);
   const version = resolveKiroClientVersion(credentials, explicitVersion);
   return {
-    "User-Agent": kiroUserAgent(machineId, version),
+    "User-Agent": kiroUserAgent(machineId, version, client),
     "x-amz-user-agent": kiroAmzUserAgent(machineId, version),
   };
 }

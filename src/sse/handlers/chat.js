@@ -35,6 +35,7 @@ import * as log from "../utils/logger.js";
 import { updateProviderCredentials, checkAndRefreshToken } from "../services/tokenRefresh.js";
 import { getProjectIdForConnection } from "open-sse/services/projectId.js";
 import { stripModelContextMarker } from "open-sse/utils/modelMarkers.js";
+import { isRemovedProviderId, providerIdVariants } from "open-sse/providers/legacyIds.js";
 
 
 /**
@@ -367,6 +368,14 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
   let { provider, model } = modelInfo;
  let effectiveModel = model;
 
+  // A provider that left the registry (DeepAI) can still be named by a stored
+  // combo entry, alias or connection. Answer 404 instead of letting the default
+  // executor send its key to another host.
+  if (isRemovedProviderId(provider) || isRemovedProviderId(parseProviderPrefix(modelStr))) {
+    log.warn("CHAT", `Provider for ${modelStr} is no longer supported`);
+    return errorResponse(HTTP_STATUS.NOT_FOUND, `The provider for ${modelStr} is no longer supported`);
+  }
+
   let modelMultipliers = null;
   let isAntiProbe = false;
 
@@ -374,7 +383,16 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
   try {
     const { getStudioModel, getModelOverride } = await import("@/lib/db/repos/modelEditorRepo.js");
     const studio = await getStudioModel(modelStr);
-    const override = studio || (provider ? await getModelOverride(`${provider}|${model}`) : null);
+    // The override key is `${provider}|${model}`; one saved before the provider id
+    // rename carries the old id, so try every spelling.
+    let legacyOverride = null;
+    if (!studio && provider) {
+      for (const id of providerIdVariants(provider)) {
+        legacyOverride = await getModelOverride(`${id}|${model}`);
+        if (legacyOverride) break;
+      }
+    }
+    const override = studio || legacyOverride;
     if (override) {
       if (override.inputMultiplier || override.outputMultiplier) {
         modelMultipliers = {
@@ -453,6 +471,10 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
 
   // What the caller may be told: an alias never names the model that served it.
   // Alias callers may omit it; derive from the alias the same way upstream does.
+  // The caller's own value, before it is derived below: the bare-alias fallback
+  // must not depend on whether the pinned prefix is the provider id or an alias
+  // of it (`th/...` vs `tokenharbor/...`), which is all the derived value tells.
+  const callerRequestedModel = requestedModel;
   requestedModel = requestedModel || (modelStr && modelStr !== `${provider}/${effectiveModel}` ? modelStr : null);
   const calledModel = requestedModel || `${provider}/${effectiveModel}`;
 
@@ -499,7 +521,7 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
         // provider was retired. When the bare name resolves (alias/combo), serve
         // it instead of a 404 that looks like a routing bug. One hop only.
         const bareName = modelStr.includes("/") ? modelStr.slice(modelStr.indexOf("/") + 1) : "";
-        if (bareName && bareName !== modelStr && !requestedModel) {
+        if (bareName && bareName !== modelStr && !callerRequestedModel) {
           const fallbackModels = await getComboModels(bareName);
           if (fallbackModels && fallbackModels.length) {
             log.warn("CHAT", `No credentials for ${modelStr}; serving ${bareName} instead`);
@@ -669,6 +691,12 @@ async function handleSingleModelChat(body, modelStr, clientRawRequest = null, re
  * Public entry: every error body leaving this handler passes through the
  * Hide Raw Errors mask, so no branch can leak an upstream message.
  */
+function parseProviderPrefix(modelStr) {
+  const s = String(modelStr ?? "");
+  const i = s.indexOf("/");
+  return i > 0 ? s.slice(0, i) : null;
+}
+
 export async function handleChat(request, clientRawRequest = null, options = {}) {
   const response = await _handleChat(request, clientRawRequest, options);
   if (!response || response.status < 400) return response;

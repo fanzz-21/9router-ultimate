@@ -1,5 +1,9 @@
 // Prompt Injection: pure helpers (no I/O) so the rules can be tested without a database.
 //
+// Model targets are stored as "provider/model". A target saved before the dash-free provider id
+// rename ("minimax-code/x") still applies to the same model under its current id ("mm/x"):
+// resolveStack tries every spelling of each requested name.
+//
 // An injection is attached to ONE target:
 //   global  - every chat request
 //   key     - requests made with one API key
@@ -16,6 +20,8 @@
 //   variant - a custom callable name backed by exactly one provider/model. Calling the variant serves
 //             that model with the prompt; calling the raw model serves it without, so the original model
 //             name is never disturbed. A variant may also lock sampling (temperature, top_p, max_tokens).
+import { modelStringVariants } from "../../../open-sse/providers/legacyIds.js";
+
 
 export const MAX_TURNS = 50;
 export const MAX_CONTENT_CHARS = 100_000;
@@ -172,8 +178,9 @@ const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
  * resolved provider/model); the first one with an injection wins, so a request is never injected
  * twice for the same model. Disabled injections are skipped.
  */
-export function resolveStack(config, { apiKeyId = null, modelNames = [] } = {}) {
+export function resolveStack(config, { apiKeyId = null, modelNames: askedNames = [] } = {}) {
   const cfg = config || EMPTY_CONFIG;
+  const modelNames = askedNames.flatMap((name) => (typeof name === "string" ? modelStringVariants(name) : [name]));
   const stack = [];
   const push = (scope, target, entry) => {
     if (entry && entry.enabled !== false) stack.push({ scope, target, ...entry });

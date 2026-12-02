@@ -1,6 +1,7 @@
 import { getAdapter } from "../driver.js";
 import { parseJson, stringifyJson } from "../helpers/jsonCol.js";
 import { makeKv } from "../helpers/kvStore.js";
+import { canonicalProviderAlias, providerAliasVariants } from "../../../../open-sse/providers/legacyIds.js";
 
 const aliasKv = makeKv("modelAliases");
 const customKv = makeKv("customModels");
@@ -24,9 +25,22 @@ function customKey(providerAlias, id, type) {
   return `${providerAlias}|${id}|${type}`;
 }
 
+// Rows filed under a pre-rename provider alias ("alicode-intl|...") are returned
+// under the current alias so they stay in their provider group. A row stored
+// under the current alias wins over a legacy duplicate. Stored keys are untouched.
 export async function getCustomModels() {
   const all = await customKv.getAll();
-  return Object.values(all);
+  const out = new Map();
+  for (const [key, model] of Object.entries(all)) {
+    if (!model || typeof model !== "object") { out.set(key, model); continue; }
+    const alias = canonicalProviderAlias(model.providerAlias);
+    const legacy = alias !== model.providerAlias;
+    const next = legacy ? { ...model, providerAlias: alias } : model;
+    const k = customKey(alias, model.id, model.type || "llm");
+    if (legacy && out.has(k)) continue;
+    out.set(k, next);
+  }
+  return [...out.values()];
 }
 
 // Atomic upsert inside transaction to prevent duplicate races.
@@ -74,7 +88,9 @@ export async function addCustomModel({ providerAlias, id, type = "llm", name, ow
 }
 
 export async function deleteCustomModel({ providerAlias, id, type = "llm" }) {
-  await customKv.remove(customKey(providerAlias, id, type));
+  for (const alias of providerAliasVariants(providerAlias)) {
+    await customKv.remove(customKey(alias, id, type));
+  }
 }
 
 // mitmAlias: key=toolName, value=mappings object

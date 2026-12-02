@@ -18,7 +18,7 @@ import { resolveRouterOrigin } from "@/shared/utils/publicOrigin";
 import { translate } from "@/i18n/runtime";
 import { fetchSuggestedModels } from "@/shared/utils/providerModelsFetcher";
 import { runModelTest, describeTestFailure } from "@/shared/utils/testErrorFormat";
-import { stripQoderPrefix } from "@/shared/utils/importModelsList";
+import { isQoderProviderId, stripQoderPrefix } from "@/shared/utils/importModelsList";
 import { WINDOW_PAGE_SIZE, sliceWindow, windowToShowIndex } from "@/shared/utils/windowedList";
 import { getProviderCustomModelRows } from "@/shared/utils/providerCustomModels";
 import ModelRow from "./ModelRow";
@@ -787,7 +787,7 @@ export default function ProviderDetailPage() {
   // which fetches the provider /models list and lets the user tick rows. The
   // add step below reports into the task store so the bell carries it,
   // mirroring how Setup / proxy-pools / token-saver long runs do it.
-  const isQoderProvider = providerId === "qoder" || providerId === "qdcn" || providerId === "qoder-cn";
+  const isQoderProvider = isQoderProviderId(providerId);
   // Qoder model ids may arrive as "qoder/auto", "qdcn/auto", "qoder-cn/auto" or "auto";
   // the provider prefix is removed before storing.
   const importTransformId = isQoderProvider ? stripQoderPrefix : undefined;

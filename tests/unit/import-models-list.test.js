@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   IMPORT_PAGE_SIZE,
+  isQoderProviderId,
   filterImportModels,
   markExistingModels,
   normalizeImportModels,
@@ -35,6 +36,21 @@ describe("normalizeImportModels", () => {
   it("strips the qoder prefix and dedupes after stripping", () => {
     const out = normalizeImportModels([{ id: "qoder/auto" }, { id: "qoder-cn/auto" }, { id: "auto" }, { id: "qoder/lite" }], { transformId: stripQoderPrefix });
     expect(out.map((m) => m.id)).toEqual(["auto", "lite"]);
+  });
+
+  it("strips the current qdcn prefix and the legacy qoder-cn prefix to the same ids", () => {
+    const out = normalizeImportModels([{ id: "qdcn/auto" }, { id: "qoder-cn/auto" }, { id: "qdcn/ultimate" }, { id: "qoder-cn/ultimate" }], { transformId: stripQoderPrefix });
+    expect(out.map((m) => m.id)).toEqual(["auto", "ultimate"]);
+  });
+
+  it("does not strip a prefix that only looks similar", () => {
+    expect(stripQoderPrefix("qdcnx/auto")).toBe("qdcnx/auto");
+    expect(stripQoderPrefix("myqoder/auto")).toBe("myqoder/auto");
+  });
+
+  it("shows the Qoder import for qoder, qdcn and the legacy qoder-cn page id only", () => {
+    for (const id of ["qoder", "qdcn", "qoder-cn"]) expect(isQoderProviderId(id), id).toBe(true);
+    for (const id of ["cline", "clinepass", "qoder-intl", "", undefined]) expect(isQoderProviderId(id), String(id)).toBe(false);
   });
 
   it("returns an empty list for non-arrays", () => {

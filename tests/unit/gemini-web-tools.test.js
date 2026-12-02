@@ -309,7 +309,7 @@ describe("web-cookie tool bridge", () => {
     expect(r.content).not.toContain("tool_call");
   });
 
-  it("parses DeepAI's unfenced shape: tool_call word, then bare JSON", () => {
+  it("parses an unfenced shape: tool_call word, then bare JSON", () => {
     const r = parseToolCallReply(
       'tool_call\n{"name": "run_command", "arguments": {"command": "ls /tmp"}}'
     );

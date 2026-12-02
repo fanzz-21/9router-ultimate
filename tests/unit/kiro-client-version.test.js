@@ -289,3 +289,54 @@ describe("withKiroClientVersion", () => {
     expect(await withKiroClientVersion(undefined)).toEqual({});
   });
 });
+
+// serenhope/9router calls buildKiroIdentityHeaders(credentials, client) with an AWS
+// SDK client name; ultimate calls it with a version string. Both must work, and an
+// options object carries either.
+describe("buildKiroIdentityHeaders accepts a version, a client name or an options object", () => {
+  const runtimeApi = "api/codewhispererruntime#1.0.0 m/N,E";
+  const streamingApi = "api/codewhispererstreaming#1.0.0 m/E";
+
+  it("defaults to the runtime client at the default version", () => {
+    const ua = buildKiroIdentityHeaders(creds())["User-Agent"];
+    expect(ua).toContain(runtimeApi);
+    expect(ua).toContain(`KiroIDE-${KIRO_VERSION}-`);
+  });
+
+  it("treats a version string as the version (ultimate call shape)", () => {
+    const h = buildKiroIdentityHeaders(creds(), "2.0.1");
+    expect(h["User-Agent"]).toContain("KiroIDE-2.0.1-");
+    expect(h["User-Agent"]).toContain(runtimeApi);
+    expect(h["x-amz-user-agent"]).toContain("KiroIDE-2.0.1-");
+  });
+
+  it("treats 'streaming' and 'runtime' as the SDK client (upstream call shape)", () => {
+    const streaming = buildKiroIdentityHeaders(creds(), "streaming");
+    expect(streaming["User-Agent"]).toContain(streamingApi);
+    expect(streaming["User-Agent"]).not.toContain("codewhispererruntime");
+    expect(streaming["User-Agent"]).toContain(`KiroIDE-${KIRO_VERSION}-`);
+    const runtime = buildKiroIdentityHeaders(creds(), "runtime");
+    expect(runtime["User-Agent"]).toContain(runtimeApi);
+    // The short header never depends on the client.
+    expect(streaming["x-amz-user-agent"]).toBe(runtime["x-amz-user-agent"]);
+  });
+
+  it("accepts { client, version } and ignores bad values", () => {
+    const both = buildKiroIdentityHeaders(creds(), { client: "streaming", version: "2.0.1" });
+    expect(both["User-Agent"]).toContain(streamingApi);
+    expect(both["User-Agent"]).toContain("KiroIDE-2.0.1-");
+    const onlyClient = buildKiroIdentityHeaders(creds(), { client: "streaming" });
+    expect(onlyClient["User-Agent"]).toContain(`KiroIDE-${KIRO_VERSION}-`);
+    const bad = buildKiroIdentityHeaders(creds(), { client: "nope", version: "<script>" });
+    expect(bad["User-Agent"]).toContain(runtimeApi);
+    expect(bad["User-Agent"]).toContain(`KiroIDE-${KIRO_VERSION}-`);
+  });
+
+  it("keeps the machine id stable across call shapes and falls back to apiKey", () => {
+    const id = (h) => h["User-Agent"].match(/KiroIDE-[\d.]+-([0-9a-f]{64})/)[1];
+    expect(id(buildKiroIdentityHeaders(creds()))).toBe(id(buildKiroIdentityHeaders(creds(), "streaming")));
+    expect(id(buildKiroIdentityHeaders(creds()))).toBe(id(buildKiroIdentityHeaders(creds(), "2.0.1")));
+    expect(id(buildKiroIdentityHeaders({ apiKey: "ksk-1" }))).not.toBe(id(buildKiroIdentityHeaders({})));
+    expect(JSON.stringify(buildKiroIdentityHeaders({ apiKey: "ksk-1" }))).not.toContain("ksk-1");
+  });
+});
