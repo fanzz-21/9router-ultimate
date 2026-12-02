@@ -130,9 +130,9 @@ const OAUTH_TEST_CONFIG = {
       Accept: "application/json",
       ...(PROVIDERS["gcli"]?.headers || {
         "User-Agent": "grok-pager/0.2.93 grok-shell/0.2.93 (linux; x86_64)",
-        "x-xai-token-auth": "xai-gcli",
-        "x-gclient-identifier": "grok-pager",
-        "x-gclient-version": "0.2.93",
+        "x-xai-token-auth": "xai-grok-cli",
+        "x-grok-client-identifier": "grok-pager",
+        "x-grok-client-version": "0.2.93",
       }),
     },
     refreshable: true,

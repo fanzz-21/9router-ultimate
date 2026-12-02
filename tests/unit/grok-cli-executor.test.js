@@ -21,7 +21,7 @@ describe("gcli registry", () => {
     expect(cfg.baseUrl).toBe("https://cli-chat-proxy.grok.com/v1/responses");
     expect(cfg.format).toBe("openai-responses");
     expect(cfg.forceStream).toBe(true);
-    expect(cfg.tokenAuth).toBe("xai-gcli");
+    expect(cfg.tokenAuth).toBe("xai-grok-cli");
 
     const oauth = PROVIDER_OAUTH["gcli"];
     expect(oauth.clientId).toBe("b1a00492-073a-47ea-816f-4c329264a828");
@@ -97,8 +97,8 @@ describe("GrokCliExecutor", () => {
     expect(headers.Authorization).toBe("Bearer tok_test");
     expect(headers.Accept).toBe("text/event-stream");
     expect(headers["x-xai-token-auth"]).toBeUndefined();
-    expect(headers["x-gclient-identifier"]).toBe("grok-shell");
-    expect(headers["x-gclient-version"]).toBe("0.2.99");
+    expect(headers["x-grok-client-identifier"]).toBe("grok-shell");
+    expect(headers["x-grok-client-version"]).toBe("0.2.99");
     expect(headers["x-grok-session-id"]).toBe("sess-abc");
     expect(headers["x-grok-conv-id"]).toBe("sess-abc");
     expect(headers["x-grok-req-id"]).toBe("req-xyz");

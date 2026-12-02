@@ -335,7 +335,7 @@ function resolveEffortFromModel(modelId) {
 
 /**
  * Grok CLI Executor - OpenAI Responses API on cli-chat-proxy.grok.com
- * Auth: OAuth device-code access token (xai-gcli).
+ * Auth: OAuth device-code access token (xai-grok-cli).
  */
 export class GrokCliExecutor extends BaseExecutor {
   constructor() {
@@ -368,10 +368,10 @@ export class GrokCliExecutor extends BaseExecutor {
       if (v != null && headers[k] === undefined) headers[k] = v;
     }
 
-    headers["x-gclient-identifier"] =
-      this.config.clientIdentifier || headers["x-gclient-identifier"] || GROK_CLI_CLIENT_IDENTIFIER;
-    headers["x-gclient-version"] =
-      this.config.clientVersion || headers["x-gclient-version"] || GROK_CLI_VERSION;
+    headers["x-grok-client-identifier"] =
+      this.config.clientIdentifier || headers["x-grok-client-identifier"] || GROK_CLI_CLIENT_IDENTIFIER;
+    headers["x-grok-client-version"] =
+      this.config.clientVersion || headers["x-grok-client-version"] || GROK_CLI_VERSION;
 
     const sessionId = this._currentSessionId || credentials?.connectionId || crypto.randomUUID();
     const reqId = this._currentReqId || crypto.randomUUID();
@@ -529,7 +529,7 @@ export class GrokCliExecutor extends BaseExecutor {
     // Lazy-resolve stable agent id once per process if connection has none
     if (!this._agentId && !args.credentials?.providerSpecificData?.deviceId) {
       try {
-        const mid = await getConsistentMachineId("gcli-agent");
+        const mid = await getConsistentMachineId("grok-cli-agent");
         // Format as UUID-ish for header aesthetics
         this._agentId = [
           mid.slice(0, 8),
