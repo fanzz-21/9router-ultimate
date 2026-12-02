@@ -78,14 +78,12 @@ import p76 from "./linkup.js";
 import p77 from "./llm7.js";
 import p78 from "./llmtr.js";
 import p79 from "./local-device.js";
-import p80 from "./mimo-free.js";
 import p81 from "./mimocode.js";
 import p82 from "./minimax-cn.js";
 import p83 from "./minimax-code-global.js";
 import p84 from "./minimax-code.js";
 import p85 from "./minimax.js";
 import p86 from "./mistral.js";
-import p87 from "./mmf.js";
 import p88 from "./morph.js";
 import p89 from "./muse-web.js";
 import p90 from "./muse.js";
@@ -264,14 +262,12 @@ export default [
   p77,
   p78,
   p79,
-  p80,
   p81,
   p82,
   p83,
   p84,
   p85,
   p86,
-  p87,
   p88,
   p89,
   p90,
