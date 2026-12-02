@@ -1048,23 +1048,23 @@ exports[`GOLDEN buildHeaders (default executor providers) > gcli → headers (ap
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "User-Agent": "grok-shell/0.2.99 (linux; x86_64)",
-    "x-gclient-identifier": "grok-shell",
-    "x-gclient-version": "0.2.99",
+    "x-grok-client-identifier": "grok-shell",
+    "x-grok-client-version": "0.2.99",
   },
   "nonStream": {
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "User-Agent": "grok-shell/0.2.99 (linux; x86_64)",
-    "x-gclient-identifier": "grok-shell",
-    "x-gclient-version": "0.2.99",
+    "x-grok-client-identifier": "grok-shell",
+    "x-grok-client-version": "0.2.99",
   },
   "oauth": {
     "Accept": "text/event-stream",
     "Authorization": "Bearer <TOK>",
     "Content-Type": "application/json",
     "User-Agent": "grok-shell/0.2.99 (linux; x86_64)",
-    "x-gclient-identifier": "grok-shell",
-    "x-gclient-version": "0.2.99",
+    "x-grok-client-identifier": "grok-shell",
+    "x-grok-client-version": "0.2.99",
   },
 }
 `;
@@ -1577,25 +1577,6 @@ exports[`GOLDEN buildHeaders (default executor providers) > mm → headers (apiK
     "X-Mavis-Timezone-Offset": "0",
     "anthropic-version": "2023-06-01",
     "x-api-key": "sk-xxx",
-  },
-}
-`;
-
-exports[`GOLDEN buildHeaders (default executor providers) > mmf → headers (apiKey / oauth) 1`] = `
-{
-  "apiKey": {
-    "Accept": "text/event-stream",
-    "Authorization": "Bearer <TOK>",
-    "Content-Type": "application/json",
-  },
-  "nonStream": {
-    "Authorization": "Bearer <TOK>",
-    "Content-Type": "application/json",
-  },
-  "oauth": {
-    "Accept": "text/event-stream",
-    "Authorization": "Bearer <TOK>",
-    "Content-Type": "application/json",
   },
 }
 `;
@@ -3072,13 +3053,6 @@ exports[`GOLDEN buildUrl (default executor providers) > mm → url (stream + non
 {
   "nonStream": "https://agent.minimax.cn/mavis/api/v1/llm/v1/messages",
   "stream": "https://agent.minimax.cn/mavis/api/v1/llm/v1/messages",
-}
-`;
-
-exports[`GOLDEN buildUrl (default executor providers) > mmf → url (stream + non-stream) 1`] = `
-{
-  "nonStream": "https://api.xiaomimimo.com/api/free-ai/openai/chat",
-  "stream": "https://api.xiaomimimo.com/api/free-ai/openai/chat",
 }
 `;
 
