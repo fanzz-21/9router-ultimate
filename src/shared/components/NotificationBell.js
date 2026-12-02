@@ -14,9 +14,9 @@ const POLL_MS = 60000;
 // mostly text, a solid bar down the left edge is what lets the eye sort the
 // list before reading a word of it.
 const SEVERITY_STYLE = {
-  error: { bar: "bg-[#ff7657]", chip: "bg-[#ff7657]", text: "text-[#8f2b12]", icon: "report", tag: "Alert" },
-  warning: { bar: "bg-[#ffd45c]", chip: "bg-[#ffd45c]", text: "text-[#7a5200]", icon: "warning_amber", tag: "Warn" },
-  info: { bar: "bg-[#83d8e8]", chip: "bg-[#83d8e8]", text: "text-[#0f5c6b]", icon: "announcement", tag: "Info" },
+  error: { bar: "bg-[color:var(--neo-coral)]", chip: "bg-[color:var(--neo-coral)]", text: "text-[color:color-mix(in_srgb,var(--color-danger)_65%,var(--neo-ink))]", icon: "report", tag: "Alert" },
+  warning: { bar: "bg-[color:var(--neo-sun)]", chip: "bg-[color:var(--neo-sun)]", text: "text-[color:color-mix(in_srgb,var(--neo-sun)_45%,var(--neo-ink))]", icon: "warning_amber", tag: "Warn" },
+  info: { bar: "bg-[color:var(--neo-cyan)]", chip: "bg-[color:var(--neo-cyan)]", text: "text-[color:color-mix(in_srgb,var(--neo-cyan)_40%,var(--neo-ink))]", icon: "announcement", tag: "Info" },
 };
 
 /**
@@ -228,7 +228,7 @@ export default function NotificationBell() {
             return !v;
           })
         }
-        className="relative flex size-10 shrink-0 items-center justify-center rounded-[10px] border-2 border-text-main bg-surface text-text-main shadow-[3px_3px_0_var(--neo-ink)] transition-[transform,box-shadow,background-color] duration-150 hover:-translate-y-0.5 hover:bg-[#ffd45c] active:translate-y-0 active:shadow-[1px_1px_0_var(--neo-ink)]"
+        className="relative flex size-10 shrink-0 items-center justify-center rounded-[10px] border-2 border-text-main bg-surface text-text-main shadow-[3px_3px_0_var(--neo-ink)] transition-[transform,box-shadow,background-color] duration-150 hover:-translate-y-0.5 hover:bg-[color:var(--neo-sun)] hover:text-[color:var(--neo-on-accent)] active:translate-y-0 active:shadow-[1px_1px_0_var(--neo-ink)]"
         title="Notifications"
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}${
           running ? `, ${running} running` : ""
@@ -244,13 +244,13 @@ export default function NotificationBell() {
           // unread notice look identical.
           <span
             aria-hidden="true"
-            className="absolute -top-1.5 -left-1.5 size-2.5 rounded-[2px] border-2 border-text-main bg-[#c8ee68]"
+            className="absolute -top-1.5 -left-1.5 size-2.5 rounded-[2px] border-2 border-text-main bg-[color:var(--neo-lime)]"
           />
         )}
         {badge > 0 && (
           <span
             className={`absolute -top-2 -right-2 min-w-[18px] px-1 font-mono text-[10px] font-black leading-[16px] text-text-main border-2 border-text-main rounded-[2px] ${
-              items.some((n) => !n.read && n.severity === "error") ? "bg-[#ff7657]" : "bg-[#ffd45c]"
+              items.some((n) => !n.read && n.severity === "error") ? "bg-[color:var(--neo-coral)]" : "bg-[color:var(--neo-sun)]"
             }`}
           >
             {badge > 99 ? "99+" : badge}
@@ -267,10 +267,10 @@ export default function NotificationBell() {
           // A solid masthead, not a line of grey label text: the panel needs a
           // clear top edge so it reads as a sheet, and the count belongs where
           // the eye lands first.
-          <div className="border-b-2 border-text-main bg-[#c6b5ff]">
+          <div className="border-b-2 border-text-main bg-[color:var(--neo-lilac)]">
             <div className="flex items-center gap-2 px-3 py-2">
-              <span className="material-symbols-outlined text-[18px] text-text-main">inbox</span>
-              <span className="font-mono text-[11px] font-black uppercase tracking-[0.14em] text-text-main">
+              <span className="material-symbols-outlined text-[18px] text-[color:var(--neo-on-accent)]">inbox</span>
+              <span className="font-mono text-[11px] font-black uppercase tracking-[0.14em] text-[color:var(--neo-on-accent)]">
                 Inbox
               </span>
               <span className="border-2 border-text-main bg-surface px-1.5 py-px font-mono text-[10px] font-black leading-[14px] text-text-main">
@@ -280,7 +280,7 @@ export default function NotificationBell() {
                 <button
                   type="button"
                   onClick={markAllRead}
-                  className="ml-auto rounded-[2px] border-2 border-text-main bg-surface px-2 py-1 font-mono text-[9.5px] font-black uppercase tracking-[0.08em] text-text-main shadow-[2px_2px_0_var(--neo-ink)] transition-[transform,box-shadow] duration-100 hover:-translate-y-px hover:bg-[#c8ee68] active:translate-y-0 active:shadow-none"
+                  className="ml-auto rounded-[2px] border-2 border-text-main bg-surface px-2 py-1 font-mono text-[9.5px] font-black uppercase tracking-[0.08em] text-text-main shadow-[2px_2px_0_var(--neo-ink)] transition-[transform,box-shadow] duration-100 hover:-translate-y-px hover:bg-[color:var(--neo-lime)] hover:text-[color:var(--neo-on-accent)] active:translate-y-0 active:shadow-none"
                 >
                   Mark all read
                 </button>
@@ -299,14 +299,14 @@ export default function NotificationBell() {
                   className={cn(
                     "rounded-[2px] border-2 border-text-main px-2 py-[3px] font-mono text-[9.5px] font-black uppercase tracking-[0.1em] transition-colors",
                     onlyUnread === f.id
-                      ? "bg-[#c8ee68] text-text-main"
-                      : "bg-surface/60 text-[#514c43] hover:bg-[#fff1bf]"
+                      ? "bg-[color:var(--neo-lime)] text-[color:var(--neo-on-accent)]"
+                      : "bg-surface/60 text-text-muted hover:bg-[color:var(--color-surface-2)]"
                   )}
                 >
                   {f.label}
                 </button>
               ))}
-              <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.1em] text-[#514c43]">
+              <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.1em] text-text-muted">
                 {shown.length} item{shown.length === 1 ? "" : "s"}
               </span>
             </div>
@@ -363,7 +363,7 @@ export default function NotificationBell() {
                       setOpen(false);
                       setChangelogOpen(true);
                     }}
-                    className="min-w-0 flex-1 px-2.5 py-2 text-left transition-colors hover:bg-[#fff6dc]"
+                    className="min-w-0 flex-1 px-2.5 py-2 text-left transition-colors hover:bg-[color:var(--color-surface-2)]"
                   >
                     <span className="flex items-center gap-1.5">
                       <span
@@ -380,7 +380,7 @@ export default function NotificationBell() {
                         })}
                       </span>
                       {!n.read && (
-                        <span className="ml-auto shrink-0 font-mono text-[8.5px] font-black uppercase tracking-[0.1em] text-[#8f2b12]">
+                        <span className="ml-auto shrink-0 font-mono text-[8.5px] font-black uppercase tracking-[0.1em] text-[color:color-mix(in_srgb,var(--color-danger)_65%,var(--neo-ink))]">
                           ● new
                         </span>
                       )}
@@ -401,7 +401,7 @@ export default function NotificationBell() {
                         onClick={() => markReadOne(n)}
                         title="Mark as read"
                         aria-label={`Mark ${n.title} as read`}
-                        className="flex size-6 items-center justify-center rounded-[2px] text-text-muted transition-colors hover:bg-[#c8ee68] hover:text-text-main"
+                        className="flex size-6 items-center justify-center rounded-[2px] text-text-muted transition-colors hover:bg-[color:var(--neo-lime)] hover:text-[color:var(--neo-on-accent)]"
                       >
                         <span className="material-symbols-outlined text-[15px]">done_all</span>
                       </button>
@@ -411,7 +411,7 @@ export default function NotificationBell() {
                       onClick={() => dismissOne(n)}
                       title="Remove notification"
                       aria-label={`Remove ${n.title}`}
-                      className="flex size-6 items-center justify-center rounded-[2px] text-text-muted transition-colors hover:bg-[#ff7657] hover:text-text-main"
+                      className="flex size-6 items-center justify-center rounded-[2px] text-text-muted transition-colors hover:bg-[color:var(--neo-coral)] hover:text-[color:var(--neo-on-accent)]"
                     >
                       <span className="material-symbols-outlined text-[15px]">delete_forever</span>
                     </button>
@@ -427,7 +427,7 @@ export default function NotificationBell() {
               setOpen(false);
               setChangelogOpen(true);
             }}
-            className="flex w-full items-center justify-center gap-1.5 rounded-[2px] border-2 border-text-main bg-[#f7f1e4] px-2 py-1.5 font-mono text-[9.5px] font-black uppercase tracking-[0.1em] text-text-main transition-colors hover:bg-[#ffd45c]"
+            className="flex w-full items-center justify-center gap-1.5 rounded-[2px] border-2 border-text-main bg-[color:var(--neo-paper)] px-2 py-1.5 font-mono text-[9.5px] font-black uppercase tracking-[0.1em] text-text-main transition-colors hover:bg-[color:var(--neo-sun)] hover:text-[color:var(--neo-on-accent)]"
           >
             <span className="material-symbols-outlined text-[14px]">history</span>
             What changed?

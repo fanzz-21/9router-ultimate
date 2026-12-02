@@ -11,22 +11,22 @@ export default function DashboardLoading() {
       className="animate-pulse mx-auto w-full max-w-[1280px] px-4 py-6 sm:px-6"
     >
       <div className="mb-6 flex items-center gap-3">
-        <div className="h-2.5 w-24 rounded-sm bg-[#191817]/25" />
-        <div className="h-2.5 w-10 rounded-sm bg-[#191817]/15" />
+        <div className="h-2.5 w-24 rounded-sm bg-[color:color-mix(in_srgb,var(--neo-line)_25%,transparent)]" />
+        <div className="h-2.5 w-10 rounded-sm bg-[color:color-mix(in_srgb,var(--neo-line)_15%,transparent)]" />
       </div>
 
-      <div className="mb-5 h-[92px] w-full rounded-[4px] border-2 border-[#191817]/30 bg-[#c6b5ff]/35" />
+      <div className="mb-5 h-[92px] w-full rounded-[4px] border-2 border-[color:color-mix(in_srgb,var(--neo-line)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--neo-lilac)_35%,transparent)]" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {[0, 1, 2, 3, 4, 5].map((i) => (
           <div
             key={i}
-            className="rounded-[4px] border-2 border-[#191817]/25 bg-white/60 p-4"
+            className="rounded-[4px] border-2 border-[color:color-mix(in_srgb,var(--neo-line)_25%,transparent)] bg-[color:color-mix(in_srgb,var(--neo-white)_60%,transparent)] p-4"
           >
-            <div className="mb-3 h-2.5 w-20 rounded-sm bg-[#191817]/25" />
-            <div className="mb-2 h-2 w-full rounded-sm bg-[#191817]/12" />
-            <div className="mb-2 h-2 w-4/5 rounded-sm bg-[#191817]/12" />
-            <div className="h-2 w-2/3 rounded-sm bg-[#191817]/12" />
+            <div className="mb-3 h-2.5 w-20 rounded-sm bg-[color:color-mix(in_srgb,var(--neo-line)_25%,transparent)]" />
+            <div className="mb-2 h-2 w-full rounded-sm bg-[color:color-mix(in_srgb,var(--neo-line)_12%,transparent)]" />
+            <div className="mb-2 h-2 w-4/5 rounded-sm bg-[color:color-mix(in_srgb,var(--neo-line)_12%,transparent)]" />
+            <div className="h-2 w-2/3 rounded-sm bg-[color:color-mix(in_srgb,var(--neo-line)_12%,transparent)]" />
           </div>
         ))}
       </div>

@@ -25,23 +25,23 @@ function versionLabel(version) {
 export default function ManualUpdatePanel({ latestVersion, installCmd, copied, onCopyAndShutdown, onCancel, countdown, isDisconnected }) {
   const isCountingDown = countdown > 0;
   return (
-    <div className="w-full max-w-lg overflow-hidden rounded-[3px] border-2 border-text-main bg-[#fffdf8] text-text-main shadow-[8px_8px_0_var(--neo-ink)]">
-      <div className="flex items-center gap-2 border-b-2 border-text-main bg-[#ffd45c] px-3 py-2">
-        <span className="flex size-7 shrink-0 items-center justify-center rounded-[2px] border-2 border-text-main bg-text-main text-[#ffd45c]">
+    <div className="w-full max-w-lg overflow-hidden rounded-[3px] border-2 border-text-main bg-[color:var(--neo-white)] text-text-main shadow-[8px_8px_0_var(--neo-ink)]">
+      <div className="flex items-center gap-2 border-b-2 border-text-main bg-[color:var(--neo-sun)] px-3 py-2">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-[2px] border-2 border-text-main bg-[color:var(--neo-on-accent)] text-[color:var(--neo-sun)]">
           <span className="material-symbols-outlined text-[16px] leading-none">terminal</span>
         </span>
-        <p className="font-mono text-[10px] font-black uppercase leading-none tracking-[0.18em] text-text-main">
+        <p className="font-mono text-[10px] font-black uppercase leading-none tracking-[0.18em] text-[color:var(--neo-on-accent)]">
           Manual update
         </p>
         {latestVersion ? (
-          <span className="ml-auto shrink-0 rounded-[2px] border-2 border-text-main bg-[#fffdf8] px-1.5 py-0.5 font-mono text-[10px] font-black uppercase leading-none tracking-[0.1em] text-text-main">
+          <span className="ml-auto shrink-0 rounded-[2px] border-2 border-text-main bg-[color:var(--neo-white)] px-1.5 py-0.5 font-mono text-[10px] font-black uppercase leading-none tracking-[0.1em] text-text-main">
             {versionLabel(latestVersion)}
           </span>
         ) : null}
       </div>
 
       <div className="px-4 py-4">
-        <p className="text-[12.5px] font-semibold leading-snug text-[#514c43]">
+        <p className="text-[12.5px] font-semibold leading-snug text-text-muted">
           {isDisconnected
             ? "The server has stopped. Paste this into a terminal to finish the install."
             : isCountingDown
@@ -49,36 +49,36 @@ export default function ManualUpdatePanel({ latestVersion, installCmd, copied, o
               : "Copy the install command, then run it in a terminal."}
         </p>
 
-        <p className="mt-3.5 font-mono text-[10px] font-black uppercase tracking-[0.14em] text-[#514c43]">
+        <p className="mt-3.5 font-mono text-[10px] font-black uppercase tracking-[0.14em] text-text-muted">
           Install command
         </p>
-        <div className="mt-1.5 overflow-x-auto rounded-[2px] border-2 border-text-main bg-[#f4ece0] px-3 py-2">
+        <div className="mt-1.5 overflow-x-auto rounded-[2px] border-2 border-text-main bg-[color:var(--color-surface-2)] px-3 py-2">
           <code className="block whitespace-pre font-mono text-[11.5px] font-bold leading-relaxed text-text-main">
             {installCmd}
           </code>
         </div>
 
-        <ol className="mt-3.5 space-y-1.5 text-[12.5px] font-semibold leading-snug text-[#514c43]">
+        <ol className="mt-3.5 space-y-1.5 text-[12.5px] font-semibold leading-snug text-text-muted">
           <li className="flex gap-2">
-            <span aria-hidden="true" className="mt-[5px] size-1.5 shrink-0 border border-text-main bg-[#ffd45c]" />
+            <span aria-hidden="true" className="mt-[5px] size-1.5 shrink-0 border border-text-main bg-[color:var(--neo-sun)]" />
             <span>
               Press <strong className="font-black text-text-main">Copy and shutdown</strong> below.
             </span>
           </li>
           <li className="flex gap-2">
-            <span aria-hidden="true" className="mt-[5px] size-1.5 shrink-0 border border-text-main bg-[#ffd45c]" />
+            <span aria-hidden="true" className="mt-[5px] size-1.5 shrink-0 border border-text-main bg-[color:var(--neo-sun)]" />
             <span>Paste it into a terminal and press Enter.</span>
           </li>
           <li className="flex gap-2">
-            <span aria-hidden="true" className="mt-[5px] size-1.5 shrink-0 border border-text-main bg-[#ffd45c]" />
+            <span aria-hidden="true" className="mt-[5px] size-1.5 shrink-0 border border-text-main bg-[color:var(--neo-sun)]" />
             <span>
               Start it again with{" "}
-              <code className="border border-text-main bg-[#fff1bf] px-1 font-mono text-[11px] font-bold text-text-main">9router</code>.
+              <code className="border border-text-main bg-[color:var(--color-surface-2)] px-1 font-mono text-[11px] font-bold text-text-main">9router</code>.
             </span>
           </li>
         </ol>
 
-        <div className="mt-4 border-t-2 border-dashed border-[#514c43]/25 pt-3">
+        <div className="mt-4 border-t-2 border-dashed border-border-subtle pt-3">
           {isDisconnected ? (
             <Button
               variant="primary"

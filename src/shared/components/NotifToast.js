@@ -94,11 +94,11 @@ export default function NotifToast({ jobs = [], onPick = null }) {
 
   return (
     <div className="space-y-2 p-2 pb-0">
-      <div className="flex items-center gap-1.5 border-2 border-text-main bg-[#ffd45c] px-2 py-1">
-        <span className="material-symbols-outlined text-[14px] text-text-main">
+      <div className="flex items-center gap-1.5 border-2 border-text-main bg-[color:var(--neo-sun)] px-2 py-1">
+        <span className="material-symbols-outlined text-[14px] text-[color:var(--neo-on-accent)]">
           {live.some((t) => t.state !== "done") ? "progress_activity" : "check_circle"}
         </span>
-        <span className="font-mono text-[9.5px] font-black uppercase tracking-[0.12em] text-text-main">
+        <span className="font-mono text-[9.5px] font-black uppercase tracking-[0.12em] text-[color:var(--neo-on-accent)]">
           {live.some((t) => t.state !== "done") ? "Running in background" : "Completed"}
         </span>
         <span className="ml-auto border border-text-main bg-surface px-1 font-mono text-[9px] font-black leading-[14px] text-text-main">
@@ -129,14 +129,14 @@ export default function NotifToast({ jobs = [], onPick = null }) {
             >
               <span
                 aria-hidden="true"
-                className={`w-1.5 shrink-0 ${finished ? "bg-[#c8ee68]" : "bg-[#83d8e8]"}`}
+                className={`w-1.5 shrink-0 ${finished ? "bg-[color:var(--neo-lime)]" : "bg-[color:var(--neo-cyan)]"}`}
               />
               <div className="group flex min-w-0 flex-1 items-start">
                 <button
                   type="button"
                   onClick={() => onPick?.(task)}
                   aria-label={aria}
-                  className="block min-w-0 flex-1 px-2.5 py-2 text-left transition-colors group-hover:bg-[#fff6dc]"
+                  className="block min-w-0 flex-1 px-2.5 py-2 text-left transition-colors group-hover:bg-[color:var(--color-surface-2)]"
                 >
                   <span className="flex items-baseline gap-2">
                     <span className="truncate text-[12px] font-bold text-text-main">
@@ -144,7 +144,7 @@ export default function NotifToast({ jobs = [], onPick = null }) {
                     </span>
                     <span
                       className={`shrink-0 border border-text-main px-1 font-mono text-[8.5px] font-black uppercase leading-[13px] tracking-[0.06em] ${
-                        finished ? "bg-[#c8ee68] text-text-main" : "bg-[#fff1bf] text-[#39352f]"
+                        finished ? "bg-[color:var(--neo-lime)] text-[color:var(--neo-on-accent)]" : "bg-[color:var(--color-surface-2)] text-text-main"
                       }`}
                     >
                       {finished ? "Done" : task.state}
@@ -154,13 +154,13 @@ export default function NotifToast({ jobs = [], onPick = null }) {
                     {line}
                   </span>
                   <span className="mt-1.5 flex items-center gap-1.5">
-                    <span className="block h-2 flex-1 overflow-hidden border-2 border-text-main bg-[#f7f1e4]">
+                    <span className="block h-2 flex-1 overflow-hidden border-2 border-text-main bg-[color:var(--neo-paper)]">
                       {pct === null ? (
-                        <span className="progress-indeterminate block h-full w-2/5 bg-[#83d8e8]" />
+                        <span className="progress-indeterminate block h-full w-2/5 bg-[color:var(--neo-cyan)]" />
                       ) : (
                         <span
                           className={`block h-full transition-[width] duration-300 ${
-                            finished ? "bg-[#c8ee68]" : "bg-[#83d8e8]"
+                            finished ? "bg-[color:var(--neo-lime)]" : "bg-[color:var(--neo-cyan)]"
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -179,7 +179,7 @@ export default function NotifToast({ jobs = [], onPick = null }) {
                     onClick={() => dismissTask(task)}
                     title="Remove"
                     aria-label={`Remove ${task.title || "task"}`}
-                    className="flex size-6 items-center justify-center rounded-[2px] text-text-muted transition-colors hover:bg-[#ff7657] hover:text-text-main"
+                    className="flex size-6 items-center justify-center rounded-[2px] text-text-muted transition-colors hover:bg-[color:var(--neo-coral)] hover:text-[color:var(--neo-on-accent)]"
                   >
                     <span className="material-symbols-outlined text-[15px]">cancel</span>
                   </button>

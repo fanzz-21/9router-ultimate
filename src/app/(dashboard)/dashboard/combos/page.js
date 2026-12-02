@@ -718,7 +718,7 @@ function ComboCard({ combo, getCaps, comboByName = {}, activeProviders = [], pro
                 <button
                   onClick={() => onSetStrategy({ sessionSticky: !sessionSticky })}
                   className={`inline-flex items-center gap-1 rounded-[2px] border-2 border-text-main px-1.5 py-0.5 font-mono text-[10px] font-black uppercase tracking-[0.14em] shadow-[2px_2px_0_var(--neo-ink)] transition-transform hover:-translate-y-0.5 ${
-                    sessionSticky ? "bg-[#c8ee68] text-text-main" : "bg-surface text-text-muted"
+                    sessionSticky ? "bg-[color:var(--neo-lime)] text-[color:var(--neo-on-accent)]" : "bg-surface text-text-muted"
                   }`}
                   title="Keep a conversation on the model the router picked for it"
                 >

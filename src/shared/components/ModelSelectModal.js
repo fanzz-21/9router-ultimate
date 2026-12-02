@@ -1183,8 +1183,8 @@ export default function ModelSelectModal({
                   {getServiceKinds(providerId, group.isCustom).map((kind) => (
                     <span
                       key={kind}
-                      className={`border border-[#191817] px-1 py-px text-[9px] font-bold uppercase leading-none ${
-                        kindFilter === kind ? "bg-[#fff1bf]" : "bg-[#fffdf8]"
+                      className={`border border-[color:var(--neo-line)] px-1 py-px text-[9px] font-bold uppercase leading-none ${
+                        kindFilter === kind ? "bg-[color:var(--color-surface-2)]" : "bg-[color:var(--neo-white)]"
                       }`}
                     >
                       {MEDIA_KIND_LABELS[kind] || kind}
