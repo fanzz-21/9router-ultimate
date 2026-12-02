@@ -889,7 +889,7 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, providerInd
 
   return (
     <Card padding="sm" className={`min-h-[132px] border-2 border-black shadow-[4px_4px_0_0_rgba(0,0,0,0.9)] ${!enabled ? "opacity-50" : ""}`}>
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-3">
         {/* Master toggle + icon + label */}
         <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:items-center">
           <Toggle
@@ -909,7 +909,7 @@ function CapacityAdapterCap({ cap, entry, onChange, activeProviders, providerInd
         </div>
 
         {/* Actions: Round-robin toggle + Add Model */}
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-3 sm:shrink-0">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3">
           <label className="flex items-center gap-1.5 text-xs text-text-muted cursor-pointer select-none">
             <Toggle
               checked={roundRobin}
