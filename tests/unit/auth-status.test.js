@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getSettings: vi.fn(),
   isOidcConfigured: vi.fn(),
   getDashboardAuthSession: vi.fn(),
+  getDefaultPassword: vi.fn(() => "123456"),
 }));
 
 vi.mock("next/server", () => ({
@@ -29,6 +30,7 @@ vi.mock("@/lib/auth/oidc", () => ({
 
 vi.mock("@/lib/auth/dashboardSession", () => ({
   getDashboardAuthSession: mocks.getDashboardAuthSession,
+  getDefaultPassword: mocks.getDefaultPassword,
 }));
 
 const { GET } = await import("../../src/app/api/auth/status/route.js");

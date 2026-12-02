@@ -126,7 +126,7 @@ describe("cbai outbound identity (#4946)", () => {
   describe("no stale identity left behind", () => {
     it("does not mention the old IDE identity", () => {
       const registrySrc = readFileSync(
-        resolve(root, "open-sse/providers/registry/cbai.js"),
+        resolve(root, "open-sse/providers/registry/codebuddy-intl.js"),
         "utf8"
       );
       expect(registrySrc).not.toContain("IDE/2.108.1 CodeBuddy/2.108.1");

@@ -545,8 +545,9 @@ describe("Bedrock xAI entry (OpenAI wire)", () => {
 describe("Bedrock dashboard capability flags", () => {
   it("declares the AWS credential form and API-key substitute on EVERY Bedrock entry", async () => {
     const { AI_PROVIDERS } = await import("@/shared/constants/providers");
+    // The Bedrock xAI entry was renamed from bedrock-xai to the dash-free id brx.
     const bedrockEntries = Object.values(AI_PROVIDERS).filter((p) =>
-      String(p.id || "").startsWith("bedrock"),
+      String(p.id || "").startsWith("bedrock") || p.id === "brx",
     );
 
     expect(bedrockEntries.length).toBeGreaterThanOrEqual(2);

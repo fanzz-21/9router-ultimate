@@ -7,12 +7,14 @@ import agnes from "../../open-sse/providers/registry/agnes.js";
 // passthroughModels still accepts anything the account actually has.
 
 describe("agnes registry model seeds", () => {
-  it("declares the four 2.5/3.0 models", () => {
+  it("declares the 2.5/3.0 models plus the alpha and 2.0 seeds", () => {
     expect(agnes.models.map((m) => m.id)).toEqual([
       "agnes-2.5-flash",
       "agnes-2.5-pro",
       "agnes-2.5-pro-beta",
       "agnes-3.0-flash",
+      "agnes-2.5-pro-alpha",
+      "agnes-2.0-flash",
     ]);
   });
 

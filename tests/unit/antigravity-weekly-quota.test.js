@@ -271,12 +271,12 @@ describe("fetchAntigravityWeeklyQuota", () => {
     await fetchAntigravityWeeklyQuota("token", "project-1");
 
     expect(proxyAwareFetch).toHaveBeenCalledWith(
-      "https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary",
+      "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary",
       expect.objectContaining({
         method: "POST",
         headers: expect.objectContaining({
           "Authorization": "Bearer token",
-          "User-Agent": "antigravity/ide/2.22.0 darwin/arm64",
+          "User-Agent": "antigravity/hub/2.34.0 darwin/arm64",
           "Content-Type": "application/json",
           "X-Client-Name": "antigravity",
         }),
