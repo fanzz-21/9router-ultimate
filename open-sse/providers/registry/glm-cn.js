@@ -1,7 +1,9 @@
 export default {
-  id: "glm-cn",
+  id: "glmcn",
+  alias: "glmcn",
+  aliases: ["glmcn", "glm-cn"],
+  uiAlias: "glmcn",
   priority: 130,
-  alias: "glm-cn",
   display: {
     name: "GLM (China)",
     icon: "code",
@@ -31,6 +33,15 @@ export default {
     { id: "glm-4.6v", name: "GLM 4.6V (Vision)" },
     { id: "glm-4.6", name: "GLM-4.6" },
     { id: "glm-4.5-air", name: "GLM-4.5-Air" },
+    { id: "glm-4.5-flash", name: "GLM-4.5-Flash" },
+    { id: "glm-4.6v-flash", name: "GLM-4.6V-Flash" },
+    { id: "glm-4.5", name: "GLM-4.5" },
+    { id: "glm-4.7-flash", name: "GLM-4.7-Flash" },
+    { id: "glm-5v-turbo", name: "GLM-5V-Turbo" },
+    { id: "glm-4.5v", name: "GLM-4.5V" },
+    { id: "glm-5.3-flashx", name: "GLM-5.3-FlashX" },
+    { id: "glm-5.3-flashx-legal", name: "GLM-5.3-FlashX-Legal" },
+    { id: "glm-4.7-flashx", name: "GLM-4.7-FlashX" },
   ],
   features: {
     usage: true,

@@ -9,7 +9,7 @@
 // and the model's reply is parsed back into standard `tool_calls`, so the client
 // sees ordinary OpenAI output and its own handlers run unchanged.
 //
-// The prompt shape follows zexadev/gemini-web2api-go (internal/app/messages.go):
+// The prompt shape follows zexadev/gweb2api-go (internal/app/messages.go):
 //   1. a leading "[System instruction]: You have access to tools" block that
 //      carries the schema and the tool_choice rule (none / auto / required /
 //      a forced function name), then
@@ -320,7 +320,7 @@ export function parseToolCallReply(text) {
     }
   }
 
-  // Fallback: check for shorthand inline patterns common in DeepAI / LLMs:
+  // Fallback: check for shorthand inline patterns web chat models emit:
   // e.g. "tool_call tool=sh, cmd=\"echo 'Hello World'\""
   // or "tool_call: sh(cmd=\"echo 'Hello World'\")"
   if (!calls.length) {
@@ -347,7 +347,7 @@ export function parseToolCallReply(text) {
       // Shorthand inline tool_call lines
       .replace(/^[ \t]*tool_call\s+(?:tool=)?[a-zA-Z0-9_\-\.]+.*$/gim, "")
       .replace(/^[ \t]*tool_call\s*[:=].*$/gim, "")
-      // DeepAI answers with no fence at all: just "tool_call" on its own line
+      // Some web chats answer with no fence at all: just "tool_call" on its own line
       // above the JSON payload, which the JSON fallback still recovers.
       .replace(/^[ \t]*tool_call[ \t]*\r?\n?/gm, "")
       .replace(/\{\s*"name"\s*:\s*"[^"]*"[\s\S]*?\}\s*$/g, "")
@@ -415,6 +415,29 @@ export function buildToolCallResponse({ id, model, messageText, calls, reasoning
       estimated: true,
     },
   };
+}
+
+/**
+ * One-shot prompt assembly for executors that only accept a single string.
+ *
+ * Gemini Web keeps its own builder because it also folds media parts; the
+ * remaining chat-shaped web providers (Muse, Perplexity, ...) all want the same
+ * three-part shape: instructions, transcript, trailing reminder. Keeping it in
+ * one place means a fix to the fence anchoring lands everywhere at once.
+ *
+ * Returns { prompt, toolMode }. When the client sent no tools this is a no-op
+ * and the caller's own flattening stays in charge.
+ */
+export function buildWebToolPrompt(messages, body, options = {}) {
+  const { style = "marker", plainPrompt = "" } = options;
+  if (!hasTools(body)) return { prompt: plainPrompt, toolMode: false };
+  const { mode, forced } = selectableTools(body);
+  const parts = [
+    buildToolInstructions(body, style),
+    renderToolTranscript(messages || [], style),
+    buildToolReminder(style, { mode, forced }),
+  ].flat().filter((part) => typeof part === "string" && part.trim());
+  return { prompt: parts.join("\n\n"), toolMode: true };
 }
 
 export const __selftest = {

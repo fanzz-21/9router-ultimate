@@ -42,7 +42,7 @@ function buildHeaders() {
   return executor.buildHeaders({ accessToken: "test-token" }, true, "url", "model", null);
 }
 
-describe("codebuddy-intl outbound identity (#4946)", () => {
+describe("cbai outbound identity (#4946)", () => {
   describe("registry transport", () => {
     it("talks to the workbuddy.ai chat gateway", () => {
       expect(registry.transport.baseUrl).toBe(

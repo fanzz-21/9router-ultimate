@@ -2,25 +2,32 @@
 // Alias related brands; session-cache 404s so one miss never spams again.
 
 const ICON_ALIASES = {
-  mimocode: "xiaomi-mimo",
-  "gemini-web": "gemini",
-  "deepseek-web": "deepseek",
-  "opencode-zen": "opencode",
-  "opencode-v2": "opencode",
-  "perplexity-agent": "perplexity",
+  mimocode: "mimo",
+  "gweb": "gemini",
+  "dsw": "deepseek",
+  "ocz": "opencode",
+  "oc2": "opencode",
+  "pa": "perplexity",
   "gitlab-duo": "gitlab",
-  "vercel-ai-gateway": "vercel",
-  "ollama-search": "ollama",
+  "vercel": "vercel",
+  "ollamasearch": "ollama",
+  // ChatGPT Web wears the OpenAI mark, shipped locally as chatgpt.png
+  "cg": "chatgpt",
+  // QwenCloud is Alibaba's hosted Qwen endpoint; it wears the Qwen mark
+  qwencloud: "qwen",
   // MiniMax Code rides the existing MiniMax brand mark
-  "minimax-code": "minimax",
-  "minimax-code-global": "minimax",
+  "mm": "minimax",
+  "mmg": "minimax",
   zcode: "glm",
+  // Free-tier twins ship without their own art; borrow the base brand mark
+  "gemini-free": "gemini",
+  "freepi-search": "freepi",
 };
 
 const TYPE_PREFIX_ALIASES = {
   "openai-compatible-": "openai",
   "anthropic-compatible-": "anthropic",
-  "custom-embedding-": "selfhosted-embedding",
+  "custom-embedding-": "selfhostedembedding",
 };
 
 // Runtime only - first 404 remembers id for the whole session
@@ -50,7 +57,7 @@ export function resolveProviderIconId(providerId) {
 /** `/providers/{id}.png` or null when previously failed. */
 export function getProviderIconSrc(providerId) {
   const id = resolveProviderIconId(providerId);
-  return id ? `/providers/${id}.png` : null;
+  return id ? `/providers/v10/${id}.png` : null;
 }
 
 /** Call from img onError so later mounts skip the request. */

@@ -20,21 +20,9 @@ tests/translator/claude-kiro-direct.test.js :: Claude → Kiro (direct route) ma
 tests/translator/claude-kiro-direct.test.js :: Claude → Kiro (direct route) normalizes an unsupported Kiro intensity suffix while preserving agentic behavior
 tests/translator/claude-kiro-direct.test.js :: Claude → Kiro (direct route) sends Claude system as top-level systemPrompt and keeps a user-content fallback
 tests/translator/golden-request.test.js :: GOLDEN request: OpenAI → Claude full body (system/image/tool/tool_result)
-tests/translator/golden-url-header.test.js :: GOLDEN buildHeaders (default executor providers) bedrock → headers (apiKey / oauth)
-tests/translator/golden-url-header.test.js :: GOLDEN buildHeaders (default executor providers) bedrock-xai → headers (apiKey / oauth)
 tests/translator/golden-url-header.test.js :: GOLDEN buildHeaders (default executor providers) cline → headers (apiKey / oauth)
 tests/translator/golden-url-header.test.js :: GOLDEN buildHeaders (default executor providers) clinepass → headers (apiKey / oauth)
-tests/translator/golden-url-header.test.js :: GOLDEN buildHeaders (default executor providers) codebuddy-intl → headers (apiKey / oauth)
 tests/translator/golden-url-header.test.js :: GOLDEN buildHeaders (default executor providers) kimi → headers (apiKey / oauth)
-tests/translator/golden-url-header.test.js :: GOLDEN buildHeaders (default executor providers) minimax-code → headers (apiKey / oauth)
-tests/translator/golden-url-header.test.js :: GOLDEN buildHeaders (default executor providers) minimax-code-global → headers (apiKey / oauth)
-tests/translator/golden-url-header.test.js :: GOLDEN buildHeaders (default executor providers) nous → headers (apiKey / oauth)
-tests/translator/golden-url-header.test.js :: GOLDEN buildUrl (default executor providers) bedrock → url (stream + non-stream)
-tests/translator/golden-url-header.test.js :: GOLDEN buildUrl (default executor providers) bedrock-xai → url (stream + non-stream)
-tests/translator/golden-url-header.test.js :: GOLDEN buildUrl (default executor providers) codebuddy-intl → url (stream + non-stream)
-tests/translator/golden-url-header.test.js :: GOLDEN buildUrl (default executor providers) minimax-code → url (stream + non-stream)
-tests/translator/golden-url-header.test.js :: GOLDEN buildUrl (default executor providers) minimax-code-global → url (stream + non-stream)
-tests/translator/golden-url-header.test.js :: GOLDEN buildUrl (default executor providers) nous → url (stream + non-stream)
 tests/translator/thinking-unified.test.js :: applyThinking per provider format GLM-5.2 also gets reasoning_effort (supported from 5.2 onward)
 tests/unit/account-fallback-4xx.test.js :: checkFallbackError - request-scoped vs account-scoped failures does not cool the account down for a 400 caused by the request
 tests/unit/aggregator-providers-batch.test.js :: batch invariants keeps every registry id unique

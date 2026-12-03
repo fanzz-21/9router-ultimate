@@ -33,3 +33,16 @@ export const KIRO_RUNTIME_SDK_VERSION = "1.0.0";
 export const KIRO_AGENT_OS = "windows";
 export const KIRO_AGENT_OS_VERSION = "10.0.26200";
 export const KIRO_NODE_VERSION = "22.21.1";
+
+// Names used by serenhope/9router upstream for the same values, kept as aliases
+// so upstream code merged into ultimate resolves to the single source above.
+export const KIRO_IDE_VERSION = KIRO_VERSION;
+export const KIRO_SDK_VERSION = KIRO_RUNTIME_SDK_VERSION;
+
+// The IDE uses a different AWS SDK client per API: the streaming client for
+// generateAssistantResponse, the runtime client for ListAvailableModels,
+// ListAvailableProfiles and GetUsageLimits.
+export const KIRO_SDK_CLIENTS = {
+  streaming: { api: "codewhispererstreaming", metrics: "E" },
+  runtime: { api: "codewhispererruntime", metrics: "N,E" },
+};

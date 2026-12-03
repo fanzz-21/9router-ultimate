@@ -53,7 +53,7 @@ function VariantForm({ initial, saving, onSave, onCancel, onDelete, templates, o
       />
       <div className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-[1_1_12rem]">
             <Input label="Model it serves" value={model} onChange={(e) => setModel(e.target.value)} placeholder="provider/model" error={modelProblem || undefined} />
           </div>
           <Button variant="outline" icon="search" onClick={() => setPickerOpen(true)}>Select</Button>
@@ -210,7 +210,7 @@ export default function VariantPanel({ variants, stats, templates, savingName, a
     <Card padding="md" className="gap-4">
       <div className="flex flex-wrap items-start gap-3">
         <span className="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">smart_toy</span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_14rem]">
           <h2 className="text-base font-semibold text-text-main">Variants</h2>
           <p className="text-sm text-text-muted">
             Save a prompt on one model under a name of your own. Clients call the variant to get the model with your prompt; calling the model itself adds nothing. You can keep several variants on the same model.

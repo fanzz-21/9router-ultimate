@@ -269,7 +269,7 @@ export default function PromptInjectionClient() {
             {modelNames.map((name) => (
               <li key={name} className="flex flex-wrap items-center gap-2 border-2 border-border bg-surface-2 px-3 py-2">
                 <span className="font-mono text-sm font-semibold text-text-main">{name}</span>
-                <span className="min-w-0 flex-1 break-words text-sm text-text-muted">{describe(config.byModel[name])}{config.byModel[name].enabled === false ? " (paused)" : ""}</span>
+                <span className="min-w-0 flex-[1_1_12rem] break-words text-sm text-text-muted">{describe(config.byModel[name])}{config.byModel[name].enabled === false ? " (paused)" : ""}</span>
                 <Button size="sm" variant="outline" icon="delete" disabled={saving === `model:${name}`} aria-label={`Remove the injection on ${name}`} onClick={() => remove("model", name)}>Remove</Button>
               </li>
             ))}
@@ -293,7 +293,7 @@ export default function PromptInjectionClient() {
               <li key={`${kid}::${model}`} className="flex flex-wrap items-center gap-2 border-2 border-border bg-surface-2 px-3 py-2">
                 <span className="text-sm font-semibold text-text-main">{keyName}</span>
                 <span className="font-mono text-xs text-text-muted">{model}</span>
-                <span className="min-w-0 flex-1 break-words text-sm text-text-muted">{describe(entry)}{entry.enabled === false ? " (paused)" : ""}</span>
+                <span className="min-w-0 flex-[1_1_12rem] break-words text-sm text-text-muted">{describe(entry)}{entry.enabled === false ? " (paused)" : ""}</span>
                 <Button size="sm" variant="outline" icon="delete" disabled={saving === `keyModel:${kid}::${model}`} aria-label={`Remove the injection for ${keyName} on ${model}`} onClick={() => remove("keyModel", `${kid}::${model}`)}>Remove</Button>
               </li>
             ))}

@@ -46,9 +46,11 @@ describe("the bell marks a completed run as completed", () => {
   });
 
   it("renders a finished row in the success tone, with a check", () => {
-    expect(toast).toContain('"check_circle" : "progress_activity"');
-    expect(toast).toContain('"bg-success" : "bg-primary"');
-    expect(toast).toContain('"text-success" : "text-text-muted"');
+    // Neo restyle: the check icon sits in the section header, and the row bar,
+    // progress fill and status chip switch from cyan to lime once finished.
+    expect(toast).toContain('"progress_activity" : "check_circle"');
+    expect(toast).toContain('finished ? "bg-[color:var(--neo-lime)]" : "bg-[color:var(--neo-cyan)]"');
+    expect(toast).toContain('finished ? "bg-[color:var(--neo-lime)] text-[color:var(--neo-on-accent)]"');
   });
 
   it("sorts finished rows below work still in flight", () => {
@@ -62,7 +64,8 @@ describe("the bell marks a completed run as completed", () => {
 
 describe("the bell carries a running indicator", () => {
   it("shows a green dot on the trigger while anything runs", () => {
-    expect(bell).toContain("absolute -top-1.5 -right-1.5 size-1.5 rounded-full bg-success");
+    expect(bell).toContain("running > 0 &&");
+    expect(bell).toContain("absolute -top-1.5 -left-1.5 size-2.5 rounded-[2px] border-2 border-text-main bg-[color:var(--neo-lime)]");
   });
 
   it("leaves the badge formula alone - the dot is additive", () => {
@@ -79,8 +82,8 @@ describe("every row in the panel can be dismissed", () => {
   });
 
   it("the X is a sibling of the row button, never nested in it", () => {
-    const row = toast.slice(toast.indexOf("<li key={task.id}"), toast.indexOf("</li>"));
-    expect(row).toContain("flex items-start");
+    const row = toast.slice(toast.search(/<li\s+key=\{task\.id\}/), toast.indexOf("</li>"));
+    expect(row).toContain("flex min-w-0 flex-1 items-start");
     expect(row.match(/<button/g).length).toBe(2);
   });
 

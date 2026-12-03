@@ -28,7 +28,7 @@ import { capabilitiesFromServiceKind, getCapabilitiesForModel, aggregateComboCap
 import { fetchSuggestedModelsServer, onlyFree } from "@/app/api/providers/suggested-models/filters.js";
 import { isOpencodeFreeModel } from "@/shared/utils/modelTier";
 
-// Qoder shares one live resolver across intl (qoder) and CN (qoder-cn); the
+// Qoder shares one live resolver across intl (qoder) and CN (qdcn); the
 // credentials carry the provider id so qoderModels picks the right region's
 // catalog endpoint.
 async function resolveQoderLiveModels(conn, provider) {
@@ -75,7 +75,7 @@ const LIVE_MODEL_RESOLVERS = {
     return result?.models?.length ? { models: result.models } : null;
   },
   qoder: async (conn) => resolveQoderLiveModels(conn, "qoder"),
-  "qoder-cn": async (conn) => resolveQoderLiveModels(conn, "qoder-cn"),
+  "qdcn": async (conn) => resolveQoderLiveModels(conn, "qdcn"),
   kimchi: async (conn) => {
     const result = await resolveKimchiModels({
       accessToken: conn.accessToken,
@@ -115,7 +115,7 @@ const LIVE_MODEL_RESOLVERS = {
     });
     return result?.models?.length ? { models: result.models } : null;
   },
-  "grok-cli": async (conn) => {
+  "gcli": async (conn) => {
     const proxy = await resolveConnectionProxyConfig(conn.providerSpecificData || {});
     const result = await resolveGrokCliModels({
       ...conn,
@@ -381,7 +381,8 @@ export async function buildModelsList(kindFilter, options = {}) {
     }
   }
 
-  // Include no-auth free providers (e.g. opencode) so their models are exposed in /v1/models
+  // Include no-auth free providers (e.g. opencode) so their models are exposed
+  // in /v1/models even though they never own a connection row.
   for (const [id, provider] of Object.entries(FREE_PROVIDERS || {})) {
     if (provider?.noAuth && !activeConnectionByProvider.has(id)) {
       activeConnectionByProvider.set(id, {

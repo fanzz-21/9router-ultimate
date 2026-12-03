@@ -66,7 +66,7 @@ describe("Grok CLI live models", () => {
       }),
     ]);
     expect(refreshProviderCredentials).toHaveBeenCalledWith(
-      "grok-cli",
+      "gcli",
       expect.any(Object),
       expect.anything(),
       proxyOptions,

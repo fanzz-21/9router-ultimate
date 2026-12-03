@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from "uuid";
 import { getAdapter } from "../driver.js";
 import { parseJson, stringifyJson } from "../helpers/jsonCol.js";
+import { canonicalProviderId, providerIdVariants } from "../../../../open-sse/providers/legacyIds.js";
 
 const OPTIONAL_FIELDS = [
   "displayName", "email", "globalPriority", "defaultModel",
@@ -32,13 +33,20 @@ function resetHealthStateOnActivation(existing, patch) {
   return normalized;
 }
 
+// Rows saved before the dash-free provider rename still say "minimax-code" or
+// "qoder-cn". They are read back under the current id and found by lookups for
+// either spelling; the stored value is left alone until the row is next saved.
+function providerIn(ids) {
+  return { sql: `provider IN (${ids.map(() => "?").join(", ")})`, params: ids };
+}
+
 function rowToConn(row) {
   if (!row) return null;
   const extra = parseJson(row.data, {});
   return {
     ...extra,
     id: row.id,
-    provider: row.provider,
+    provider: canonicalProviderId(row.provider),
     authType: row.authType,
     name: row.name,
     email: row.email,
@@ -65,8 +73,17 @@ function connToRow(c) {
   };
 }
 
-function upsert(db, c) {
+// `keepStoredProvider` is for rows that already exist: a row stored under a
+// pre-rename id ("minimax-code") keeps that spelling when the saved object only
+// carries its canonical form ("mm"), so a token refresh or health update does
+// not rewrite the column and a rollback to an older build still finds the row.
+// An explicit change to a different provider is written as given.
+function upsert(db, c, { keepStoredProvider = false } = {}) {
   const r = connToRow(c);
+  if (keepStoredProvider) {
+    const stored = db.get(`SELECT provider FROM providerConnections WHERE id = ?`, [c.id])?.provider;
+    if (stored && stored !== r.provider && canonicalProviderId(stored) === r.provider) r.provider = stored;
+  }
   db.run(
     `INSERT INTO providerConnections(id, provider, authType, name, email, priority, isActive, data, createdAt, updatedAt)
      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -93,7 +110,10 @@ export async function getProviderConnections(filter = {}) {
   const db = await getAdapter();
   const where = [];
   const params = [];
-  if (filter.provider) { where.push("provider = ?"); params.push(filter.provider); }
+  if (filter.provider) {
+    const m = providerIn(providerIdVariants(filter.provider));
+    where.push(m.sql); params.push(...m.params);
+  }
   if (filter.isActive !== undefined) { where.push("isActive = ?"); params.push(filter.isActive ? 1 : 0); }
   const sql = `SELECT * FROM providerConnections${where.length ? ` WHERE ${where.join(" AND ")}` : ""}`;
   const rows = db.all(sql, params);
@@ -118,7 +138,8 @@ export async function getProviderConnectionById(id) {
 // identical with or without the rewrite. Skipping it there is what makes
 // import O(1) per key instead of O(pool) - see createProviderConnection.
 function reorderInTx(db, providerId) {
-  const list = db.all(`SELECT * FROM providerConnections WHERE provider = ?`, [providerId]).map(rowToConn);
+  const m = providerIn(providerIdVariants(providerId));
+  const list = db.all(`SELECT * FROM providerConnections WHERE ${m.sql}`, m.params).map(rowToConn);
   list.sort((a, b) => {
     const pDiff = (a.priority || 0) - (b.priority || 0);
     if (pDiff !== 0) return pDiff;
@@ -132,7 +153,11 @@ function reorderInTx(db, providerId) {
   });
 }
 
-export async function createProviderConnection(data) {
+export async function createProviderConnection(input) {
+  const data = input && typeof input.provider === "string"
+    ? { ...input, provider: canonicalProviderId(input.provider) }
+    : input;
+  const pm = providerIn(providerIdVariants(data.provider));
   const db = await getAdapter();
   const now = new Date().toISOString();
   let result;
@@ -146,12 +171,12 @@ export async function createProviderConnection(data) {
     const isApikey = data.authType === "apikey" && !!data.name;
     const all = isApikey
       ? db.all(
-          `SELECT * FROM providerConnections WHERE provider = ? AND authType = ? AND name = ?`,
-          [data.provider, "apikey", data.name]
+          `SELECT * FROM providerConnections WHERE ${pm.sql} AND authType = ? AND name = ?`,
+          [...pm.params, "apikey", data.name]
         ).map(rowToConn)
-      : db.all(`SELECT * FROM providerConnections WHERE provider = ?`, [data.provider]).map(rowToConn);
+      : db.all(`SELECT * FROM providerConnections WHERE ${pm.sql}`, pm.params).map(rowToConn);
     const poolSize = isApikey
-      ? db.get(`SELECT COUNT(*) AS n FROM providerConnections WHERE provider = ?`, [data.provider])?.n ?? all.length
+      ? db.get(`SELECT COUNT(*) AS n FROM providerConnections WHERE ${pm.sql}`, pm.params)?.n ?? all.length
       : all.length;
 
     let existing = null;
@@ -211,7 +236,7 @@ export async function createProviderConnection(data) {
       }
       const normalized = resetHealthStateOnActivation(existing, data);
       const merged = { ...existing, ...normalized, updatedAt: now };
-      upsert(db, merged);
+      upsert(db, merged, { keepStoredProvider: true });
       result = merged;
       return;
     }
@@ -225,7 +250,7 @@ export async function createProviderConnection(data) {
       // MAX(priority)+1 in SQL rather than a reduce over the loaded pool: the
       // apikey path no longer has the whole pool in memory, and the aggregate
       // is served by the index instead of a row scan. #4311
-      const maxRow = db.get(`SELECT MAX(priority) AS m FROM providerConnections WHERE provider = ?`, [data.provider]);
+      const maxRow = db.get(`SELECT MAX(priority) AS m FROM providerConnections WHERE ${pm.sql}`, pm.params);
       connectionPriority = (maxRow?.m || 0) + 1;
     }
 
@@ -269,7 +294,7 @@ export async function updateProviderConnection(id, data) {
     const existing = rowToConn(row);
     const normalized = resetHealthStateOnActivation(existing, data);
     const merged = { ...existing, ...normalized, updatedAt: new Date().toISOString() };
-    upsert(db, merged);
+    upsert(db, merged, { keepStoredProvider: true });
     if (data.priority !== undefined) reorderInTx(db, existing.provider);
     result = merged;
   });
@@ -291,8 +316,9 @@ export async function deleteProviderConnection(id) {
 
 export async function deleteProviderConnectionsByProvider(providerId) {
   const db = await getAdapter();
-  const before = db.get(`SELECT COUNT(*) AS n FROM providerConnections WHERE provider = ?`, [providerId]);
-  db.run(`DELETE FROM providerConnections WHERE provider = ?`, [providerId]);
+  const m = providerIn(providerIdVariants(providerId));
+  const before = db.get(`SELECT COUNT(*) AS n FROM providerConnections WHERE ${m.sql}`, m.params);
+  db.run(`DELETE FROM providerConnections WHERE ${m.sql}`, m.params);
   return before?.n || 0;
 }
 
@@ -326,8 +352,55 @@ export async function cleanupProviderConnections() {
         cleaned++;
         dirty = true;
       }
-      if (dirty) upsert(db, conn);
+      if (dirty) upsert(db, conn, { keepStoredProvider: true });
     }
   });
   return cleaned;
 }
+
+const DEAD_TEST_STATUSES = new Set(["unavailable", "error", "expired", "invalid"]);
+const DEAD_ERROR_CODES = new Set([401, 402, 403]);
+const DEAD_ERROR_PATTERNS = [
+  "quota", "insufficient", "exhausted", "out of credits", "no credits",
+  "invalid token", "token revoked", "token expired", "account suspended",
+  "balance is insufficient", "payment required", "unauthorized",
+];
+
+function isDeadConnection(conn) {
+  if (!conn) return false;
+  // Never prune a connection an operator just re-authorized.
+  if (conn.testStatus === "active") return false;
+  if (conn.testStatus && DEAD_TEST_STATUSES.has(String(conn.testStatus).toLowerCase())) return true;
+  const code = Number(conn.errorCode);
+  if (Number.isFinite(code) && DEAD_ERROR_CODES.has(code)) return true;
+  const msg = String(conn.lastError || "").toLowerCase();
+  if (msg && DEAD_ERROR_PATTERNS.some((p) => msg.includes(p))) return true;
+  return false;
+}
+
+/**
+ * Delete provider connections that are provably unusable: failed test status,
+ * 401/402/403 error codes, or an error message that says the credential/quota is
+ * gone. Anything ambiguous (network error, rate limit, timeout) is kept — a bad
+ * afternoon at the provider must not wipe the account list.
+ */
+export async function pruneDeadProviderConnections({ includeWeb = true, dryRun = false } = {}) {
+  const db = await getAdapter();
+  const rows = db.all(`SELECT * FROM providerConnections`);
+  const removed = [];
+  for (const row of rows) {
+    if (!includeWeb && String(row.authType || "").toLowerCase() === "cookie") continue;
+    const conn = rowToConn(row);
+    if (!isDeadConnection(conn)) continue;
+    removed.push({ id: conn.id, name: conn.name || conn.email || conn.id, provider: conn.provider, testStatus: conn.testStatus || null, errorCode: conn.errorCode ?? null });
+  }
+  if (!dryRun && removed.length) {
+    const ids = removed.map((r) => r.id);
+    db.transaction(() => {
+      for (const id of ids) db.run(`DELETE FROM providerConnections WHERE id = ?`, [id]);
+    });
+  }
+  return { count: removed.length, removed, dryRun };
+}
+
+export { isDeadConnection };

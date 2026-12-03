@@ -225,16 +225,31 @@ html.neobrutalism .neo-inset {
   background-color: var(--color-surface-2) !important;
   box-shadow: 3px 3px 0 var(--neo-shadow) !important;
 }
-/* Provider and CLI marks use a warm stamp so full artwork stays legible on paper. */
+/* Provider and CLI marks share the same white stage everywhere; the stamp
+   below only sharpens it, so one mark looks identical in every menu. */
 html.neobrutalism .provider-logo-frame {
   box-sizing: border-box;
+  padding: 0;
   border: 2px solid var(--neo-line);
-  background-color: var(--neo-sun);
-  box-shadow: 2px 2px 0 var(--neo-shadow);
+  border-radius: 26%;
+  background-color: var(--neo-white);
+  box-shadow: 0 3px 0 var(--neo-shadow);
+  overflow: hidden;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+@media (hover: hover) {
+  html.neobrutalism a:hover > .provider-logo-frame,
+  html.neobrutalism button:hover > .provider-logo-frame,
+  html.neobrutalism .provider-directory-card:hover .provider-logo-frame {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 0 var(--neo-shadow);
+  }
 }
 html.neobrutalism .provider-logo-frame img {
-  /* A fine ink edge makes white marks read on the yellow stage without altering the artwork. */
-  filter: drop-shadow(0 0 1px var(--neo-on-accent));
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: none;
 }
 html.neobrutalism .provider-directory-card {
   border-color: var(--neo-line) !important;
@@ -530,4 +545,71 @@ html.neobrutalism.accent-violet {
   --color-brand-600: #9071d9; --color-brand-700: #6e56a6; --color-brand-800: #4c3c73; --color-brand-900: #2f2547;
   --color-primary: #6e56a6; --color-primary-hover: #544280;
   --neo-paper: #eee6fe; --neo-paper-deep: #e0d8ef; --color-sidebar: #e4ddf4;
+}
+
+/* ---------------------------------------------------------------------------
+   Provider menus (directory + detail)
+   The provider screens are where people spend the most time flipping between
+   upstreams, so they get one consistent ink-and-paper treatment: hard 2px ink
+   borders on every control, offset shadows, square corners, and a mono kicker
+   on section headings. Colours stay semantic - the notice banner keeps its
+   info tint, only the border/shadow language changes.
+--------------------------------------------------------------------------- */
+html.neobrutalism .provider-surface select,
+html.neobrutalism .provider-surface input[type="text"],
+html.neobrutalism .provider-surface input[type="search"],
+html.neobrutalism .provider-surface input[type="number"],
+html.neobrutalism .provider-surface input[type="password"],
+html.neobrutalism .provider-surface input:not([type]) {
+  border: 2px solid var(--neo-line) !important;
+  border-radius: 0 !important;
+  background-color: var(--neo-white) !important;
+  box-shadow: 2px 2px 0 var(--neo-shadow);
+  font-weight: 600;
+  color: var(--color-text-main);
+}
+html.neobrutalism .provider-surface select:focus,
+html.neobrutalism .provider-surface input:focus {
+  box-shadow: 1px 1px 0 var(--neo-shadow);
+  transform: translate(1px, 1px);
+  outline: 2px solid var(--neo-cyan);
+  outline-offset: 2px;
+}
+html.neobrutalism .provider-surface h2 {
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+html.neobrutalism .provider-surface h2::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  background: var(--neo-lime);
+  border: 2px solid var(--neo-line);
+  vertical-align: baseline;
+}
+html.neobrutalism .provider-surface .provider-notice,
+html.neobrutalism .provider-surface .provider-notice * {
+  border-radius: 0 !important;
+}
+html.neobrutalism .provider-surface .provider-notice {
+  border: 2px solid var(--neo-line) !important;
+  background-color: var(--neo-sun) !important;
+  box-shadow: 4px 4px 0 var(--neo-shadow);
+}
+html.neobrutalism .provider-surface .provider-notice .material-symbols-outlined,
+html.neobrutalism .provider-surface .provider-notice p {
+  color: var(--neo-on-accent) !important;
+}
+
+/* The setup banner's call-to-action was white-on-light-blue: unreadable at 12px.
+   Ink on cyan with a hard border keeps it legible and matches the notice block. */
+html.neobrutalism .provider-notice a {
+  color: var(--neo-on-accent) !important;
+  background-color: var(--neo-cyan) !important;
+  border: 2px solid var(--neo-line) !important;
+  border-radius: 0 !important;
+  box-shadow: 2px 2px 0 var(--neo-shadow);
+  font-weight: 700;
 }

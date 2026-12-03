@@ -35,6 +35,8 @@ function buildProviderEntry(r) {
     ...(r.hasOAuth ? { hasOAuth: true } : {}),
     ...(r.authModes ? { authModes: r.authModes } : {}),
     ...(r.authType ? { authType: r.authType } : {}),
+    category: r.category,
+    ...(r.transport?.baseUrl ? { endpointBaseUrl: r.transport.baseUrl } : {}),
     ...(r.authHint ? { authHint: r.authHint } : {}),
     ...(r.apiKeyOptionalWith ? { apiKeyOptionalWith: r.apiKeyOptionalWith } : {}),
     ...(r.credentialForm ? { credentialForm: r.credentialForm } : {}),
@@ -50,7 +52,7 @@ export const FREE_PROVIDERS = byCategory("free");
 export const FREE_TIER_PROVIDERS = byCategory("freeTier");
 
 // No-credential providers that live on their own shelf above the free tiers.
-export const UNAUTH_PROVIDER_IDS = ["mimocode", "opencode", "deepai"];
+export const UNAUTH_PROVIDER_IDS = ["mimocode", "opencode", "gfree"];
 export const UNAUTH_PROVIDERS = Object.fromEntries(
   UNAUTH_PROVIDER_IDS.filter((id) => FREE_PROVIDERS[id]).map((id) => [id, FREE_PROVIDERS[id]])
 );

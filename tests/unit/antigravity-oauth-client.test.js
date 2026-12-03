@@ -22,7 +22,7 @@ describe("antigravity oauth client (deduped)", () => {
     expect(ag.transport.clientSecret).toBe(EXPECTED.clientSecret);
   });
 
-  it("google client shared by gemini + gemini-cli", async () => {
+  it("google client shared by gemini + gc", async () => {
     const { GOOGLE_OAUTH_CLIENT } = await import("../../open-sse/providers/shared.js");
     expect(GOOGLE_OAUTH_CLIENT).toEqual(GOOGLE);
     const gemini = (await import("../../open-sse/providers/registry/gemini.js")).default;
@@ -38,12 +38,13 @@ describe("antigravity oauth client (deduped)", () => {
     const { dirname, join } = await import("node:path");
     const here = dirname(fileURLToPath(import.meta.url));
     const src = readFileSync(join(here, "../../src/lib/oauth/constants/oauth.js"), "utf8");
-    expect(src).toContain('import { ANTIGRAVITY_OAUTH_CLIENT, GOOGLE_OAUTH_CLIENT } from "open-sse/providers/shared.js"');
+    // The import may also carry the IDE version/user agent constants.
+    expect(src).toMatch(/import \{[^}]*\bANTIGRAVITY_OAUTH_CLIENT\b[^}]*\bGOOGLE_OAUTH_CLIENT\b[^}]*\} from "open-sse\/providers\/shared\.js"/);
     expect(src).toContain("...ANTIGRAVITY_OAUTH_CLIENT");
     expect(src).toContain("...GOOGLE_OAUTH_CLIENT");
     // authorizeUrl now lives in registry; oauth.js derives via PROVIDER_OAUTH spread
     expect(src).toContain('PROVIDER_OAUTH["antigravity"]');
-    expect(src).toContain('PROVIDER_OAUTH["gemini-cli"]');
+    expect(src).toContain('PROVIDER_OAUTH["gc"]');
     expect(src).not.toContain(EXPECTED.clientSecret); // antigravity secret no longer hardcoded here
     expect(src).not.toContain(GOOGLE.clientSecret);   // gemini secret no longer hardcoded here
   });

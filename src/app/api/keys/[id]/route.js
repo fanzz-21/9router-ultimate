@@ -4,6 +4,7 @@ import { getSessionContext, DEFAULT_PERMISSIONS } from "@/lib/auth/dashboardPerm
 import { recordSecurityEvent } from "@/lib/db/repos/securityLogRepo";
 import { parseAllowedModels, matchesAllowedModels } from "@/lib/db/repos/apiKeysRepo";
 import { deleteInjectionsForKey } from "@/lib/db/repos/promptInjectionRepo";
+import { validateKeyAccessInput } from "@/shared/utils/keyAccess.js";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ export async function PUT(request, { params }) {
     }
 
     const body = await request.json();
-    const { isActive } = body;
+    const { isActive, access } = body;
 
     const existing = await getApiKeyById(id);
     if (!existing) {
@@ -54,6 +55,13 @@ export async function PUT(request, { params }) {
     // API key user can only edit their own key
     if (ctx.session?.role === "apikey" && existing.createdBy !== ctx.session.apiKey) {
       return NextResponse.json({ error: "Permission denied: cannot edit other keys" }, { status: 403 });
+    }
+
+    let accessUpdate;
+    if (access !== undefined) {
+      const checked = validateKeyAccessInput(access);
+      if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
+      accessUpdate = checked.value;
     }
 
     let trimmedName;
@@ -137,6 +145,7 @@ export async function PUT(request, { params }) {
       updateData.dailyCostLimit = costLimit;
     }
     if (body.expiresAt !== undefined) updateData.expiresAt = body.expiresAt || null;
+    if (accessUpdate !== undefined) updateData.access = accessUpdate;
 
     const updated = await updateApiKey(id, updateData);
     return NextResponse.json({ key: updated });

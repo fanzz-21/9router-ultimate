@@ -20,11 +20,16 @@ vi.mock("@/lib/disabledModelsDb", () => ({
 import { buildModelsList } from "@/app/api/v1/models/route.js";
 
 describe("connected provider model modalities", () => {
-  it("lists a multi-modality Gemini model once under both chat and STT filters", async () => {
+  it("lists each Gemini model once under the filter for its modality", async () => {
     const chatModels = await buildModelsList(["llm"]);
     const sttModels = await buildModelsList(["stt"]);
 
+    // The chat model is no longer registered as an STT model, so it is offered
+    // once under chat and never under STT. The dedicated transcribe model is the
+    // other way round.
     expect(chatModels.filter((model) => model.id === "gemini/gemini-2.5-pro")).toHaveLength(1);
-    expect(sttModels.filter((model) => model.id === "gemini/gemini-2.5-pro")).toHaveLength(1);
+    expect(sttModels.filter((model) => model.id === "gemini/gemini-2.5-pro")).toHaveLength(0);
+    expect(sttModels.filter((model) => model.id === "gemini/gemini-3.5-transcribe")).toHaveLength(1);
+    expect(chatModels.filter((model) => model.id === "gemini/gemini-3.5-transcribe")).toHaveLength(0);
   });
 });

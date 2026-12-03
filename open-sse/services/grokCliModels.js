@@ -93,7 +93,7 @@ export async function resolveGrokCliModels(credentials, options = {}) {
     let response = await request(accessToken);
     if ((response.status === 401 || response.status === 403) && credentials?.refreshToken) {
       const refreshed = await refreshProviderCredentials(
-        "grok-cli",
+        "gcli",
         credentials,
         log,
         proxyOptions,

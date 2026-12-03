@@ -21,6 +21,26 @@ export async function fetchElevenLabsVoices(apiKey) {
   return voices;
 }
 
+const _modelsCache = new Map(); // by API key
+
+export async function fetchElevenLabsModels(apiKey) {
+  if (!apiKey) throw new Error("ElevenLabs API key required");
+  const now = Date.now();
+  const cached = _modelsCache.get(apiKey);
+  if (cached && now - cached.time < VOICES_TTL) return cached.models;
+
+  const res = await fetch("https://api.elevenlabs.io/v1/models", {
+    headers: { "xi-api-key": apiKey, "Content-Type": "application/json" },
+  });
+  if (!res.ok) throw new Error(`ElevenLabs models fetch failed: ${res.status}`);
+  const data = await res.json();
+  const models = (Array.isArray(data) ? data : [])
+    .filter((m) => m?.model_id && m.can_do_text_to_speech !== false)
+    .map((m) => ({ id: m.model_id, name: m.name || m.model_id, type: "tts" }));
+  _modelsCache.set(apiKey, { models, time: now });
+  return models;
+}
+
 export default {
   async synthesize(text, model, credentials) {
     if (!credentials?.apiKey) throw new Error("ElevenLabs API key required");

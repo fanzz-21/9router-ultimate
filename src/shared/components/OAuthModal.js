@@ -178,6 +178,11 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
         if (data.error === "slow_down") {
           interval = Math.min(interval + 5, 30);
         }
+        // Device-flow upstreams (FreePI) can demand a longer back-off than the
+        // advertised interval; ignoring it earns a hard rate limit.
+        if (Number.isFinite(Number(data.retryAfter)) && Number(data.retryAfter) > interval) {
+          interval = Math.min(Math.ceil(Number(data.retryAfter)), 60);
+        }
       } catch (err) {
         setError(err.message);
         setStep("error");
@@ -282,18 +287,33 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
         "kimi",
         "kimi-coding",
         "kilocode",
-        "codebuddy-cn",
-        "codebuddy-intl",
+        "cbcn",
+        "cbai",
         "qoder",
-        "qoder-cn",
-        "grok-cli",
+        "qdcn",
+        "gcli",
         "muse",
         "glm",
-        "minimax-code",
-        "minimax-code-global",
+        "mm",
+        "mmg",
         "nous",
+        "zcode",
+        "freepi",
       ];
-      if (deviceCodeProviders.includes(provider)) {
+      let isDeviceCodeProvider = deviceCodeProviders.includes(provider);
+      // The hardcoded list drifts whenever a new device-code provider is added
+      // (freepi shipped without it and the modal refused to connect). Ask the
+      // authorize route what flow it actually uses instead of trusting the list.
+      if (!isDeviceCodeProvider) {
+        try {
+          const probe = await fetch(`/api/oauth/${provider}/authorize`);
+          if (probe.ok) {
+            const meta = await probe.json();
+            if (meta?.flowType === "device_code") isDeviceCodeProvider = true;
+          }
+        } catch {}
+      }
+      if (isDeviceCodeProvider) {
         setIsDeviceCode(true);
         setStep("waiting");
 
@@ -326,7 +346,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
               _authMethod: data._authMethod,
               _startUrl: data._startUrl,
             }
-          : (provider === "qoder" || provider === "qoder-cn")
+          : (provider === "qoder" || provider === "qdcn")
           ? {
               _qoderNonce: data._qoderNonce,
               _qoderMachineId: data._qoderMachineId,
@@ -336,7 +356,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
           ? { _kimiDeviceId: data._kimiDeviceId }
           : provider === "glm"
           ? { _zcodePollToken: data._zcodePollToken }
-          : (provider === "minimax-code" || provider === "minimax-code-global")
+          : (provider === "mm" || provider === "mmg")
           ? { _minimaxPollByUser: data._minimaxPollByUser }
           : null;
         startPolling(
@@ -362,7 +382,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
         redirectUri = "http://localhost:1455/auth/callback";
       } else if (provider === "xai") {
         redirectUri = "http://127.0.0.1:56121/callback";
- } else if (provider === "antigravity" || provider === "gemini-cli") {
+ } else if (provider === "antigravity" || provider === "gc") {
  // Google Client ID is registered only with localhost redirect_uri
  redirectUri = `http://localhost:${appPort}/callback`;
       } else {
@@ -455,7 +475,7 @@ export default function OAuthModal({ isOpen, provider, providerInfo, onSuccess, 
         if (!popupRef.current) {
           setStep("input");
         }
-      } else if (!isLocalhost && (provider === "antigravity" || provider === "gemini-cli")) {
+      } else if (!isLocalhost && (provider === "antigravity" || provider === "gc")) {
         // Remote host with Google OAuth (Antigravity/Gemini): show manual copy-paste instructions
         setStep("input");
         window.open(data.authUrl, "_blank");

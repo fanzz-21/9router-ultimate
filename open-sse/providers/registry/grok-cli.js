@@ -6,7 +6,7 @@
  *
  * Distinct from:
  *  - `xai`      → api.x.ai (API key / xAI API OAuth PKCE)
- *  - `grok-web` → grok.com web SSO cookie
+ *  - `gw` → grok.com web SSO cookie
  */
 import {
   GROK_CLI_BASE_URL,
@@ -17,11 +17,11 @@ import {
 } from "../../config/grokCli.js";
 
 export default {
-  id: "grok-cli",
-  priority: 275,
+  id: "gcli",
   alias: "gcli",
-  aliases: ["grok-build", "gb"],
+  aliases: ["gcli", "grok-build", "gb", "grok-cli"],
   uiAlias: "gcli",
+  priority: 275,
   display: {
     name: "Grok CLI (Grok Build)",
     icon: "auto_awesome",
@@ -89,7 +89,7 @@ export default {
     refreshUrl: "https://auth.x.ai/oauth2/token",
     // HAR scope includes conversations read/write beyond the api-only xai scope
     scope:
-      "openid profile email offline_access grok-cli:access api:access conversations:read conversations:write",
+      "openid profile email offline_access gcli:access api:access conversations:read conversations:write",
     referrer: "grok-build",
     refreshLeadMs: 5 * 60 * 1000,
   },

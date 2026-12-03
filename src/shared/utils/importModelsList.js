@@ -10,9 +10,14 @@ import { WINDOW_PAGE_SIZE, sliceWindow } from "./windowedList.js";
 
 export const IMPORT_PAGE_SIZE = WINDOW_PAGE_SIZE;
 
-const QODER_PREFIX = /^(qoder-cn|qoder)\//;
+const QODER_PREFIX = /^(qoder-cn|qdcn|qoder)\//;
 
-/** "qoder/auto" and "qoder-cn/auto" are stored as "auto". */
+/** Provider pages that import a Qoder /models list: qoder, qdcn, and the legacy qoder-cn id. */
+export function isQoderProviderId(providerId) {
+  return providerId === "qoder" || providerId === "qdcn" || providerId === "qoder-cn";
+}
+
+/** "qoder/auto", "qdcn/auto" and "qoder-cn/auto" are stored as "auto". */
 export function stripQoderPrefix(id) {
   return String(id || "").replace(QODER_PREFIX, "");
 }

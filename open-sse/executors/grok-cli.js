@@ -144,7 +144,7 @@ export function resolveGrokCliSessionId(credentials, body) {
     body: explicitSessionBody,
     connectionId: credentials?.connectionId || credentials?.id,
     workspaceId: credentials?.providerSpecificData?.workspaceId,
-    scope: "grok-cli",
+    scope: "gcli",
   });
 }
 
@@ -339,7 +339,7 @@ function resolveEffortFromModel(modelId) {
  */
 export class GrokCliExecutor extends BaseExecutor {
   constructor() {
-    super("grok-cli", PROVIDERS["grok-cli"]);
+    super("gcli", PROVIDERS["gcli"]);
     this._currentSessionId = null;
     this._currentReqId = null;
     this._currentTurnIdx = 1;
@@ -352,11 +352,11 @@ export class GrokCliExecutor extends BaseExecutor {
 
   async refreshCredentials(credentials, log, proxyOptions = null) {
     if (!credentials?.refreshToken) return null;
-    return refreshProviderCredentials("grok-cli", credentials, log, proxyOptions);
+    return refreshProviderCredentials("gcli", credentials, log, proxyOptions);
   }
 
   needsRefresh(credentials) {
-    return shouldRefreshCredentials("grok-cli", credentials);
+    return shouldRefreshCredentials("gcli", credentials);
   }
 
   buildHeaders(credentials, stream = true) {
@@ -467,7 +467,7 @@ export class GrokCliExecutor extends BaseExecutor {
     resolvedModel = getModelUpstreamId("gcli", resolvedModel) || resolvedModel;
     // Also try provider id key
     if (resolvedModel === (body.model || model)) {
-      resolvedModel = getModelUpstreamId("grok-cli", resolvedModel) || resolvedModel;
+      resolvedModel = getModelUpstreamId("gcli", resolvedModel) || resolvedModel;
     }
     body.model = resolvedModel;
     this._currentModel = resolvedModel;

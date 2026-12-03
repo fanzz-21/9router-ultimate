@@ -31,7 +31,7 @@ import {
 } from "../../config/grokCli.js";
 import { decodeGrokCreditsFrame } from "./grokCliQuotaFrame.js";
 
-const USAGE = U("grok-cli");
+const USAGE = U("gcli");
 const BILLING_URL = USAGE.url || "https://cli-chat-proxy.grok.com/v1/billing?format=credits";
 const USER_URL = USAGE.userUrl || "https://cli-chat-proxy.grok.com/v1/user?include=subscription";
 

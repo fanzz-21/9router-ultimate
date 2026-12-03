@@ -35,7 +35,7 @@ export default function LibraryPanel({ templates, onDelete }) {
             <li key={t.name} className="flex flex-wrap items-center gap-2 border-2 border-border bg-surface-2 px-3 py-2">
               <span className="font-semibold text-text-main">{t.name}</span>
               <Badge size="sm">{t.mode === "chat" ? "Chat script" : t.position === "prepend" ? "System, before" : "System, after"}</Badge>
-              <span className="min-w-0 flex-1 break-words text-sm text-text-muted">{snippet(t)}</span>
+              <span className="min-w-0 flex-[1_1_12rem] break-words text-sm text-text-muted">{snippet(t)}</span>
               {confirming === t.name ? (
                 <span className="flex items-center gap-2">
                   <Button size="sm" variant="danger" onClick={() => { setConfirming(""); onDelete(t.name); }}>Delete {t.name}</Button>

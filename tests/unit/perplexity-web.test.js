@@ -1,5 +1,5 @@
 /**
- * Unit tests for perplexity-web executor
+ * Unit tests for pw executor
  *
  * Covers:
  *  - Message parsing (system/user/assistant/developer, multi-part content)
@@ -248,7 +248,7 @@ describe("PerplexityWebExecutor.execute", () => {
     expect(capturedOpts.headers.Authorization).toBe("Bearer tok-1");
   });
 
-  it("injects body.tools into query_str instructions", async () => {
+  it("folds body.tools into the query through the web tool bridge", async () => {
     const exec = new PerplexityWebExecutor();
     await exec.execute({
       model: "pplx-auto",
@@ -260,9 +260,11 @@ describe("PerplexityWebExecutor.execute", () => {
       stream: false,
       credentials: { apiKey: "c" },
     });
-    const queryObj = JSON.parse(capturedBody.query_str);
-    const toolsHint = queryObj.instructions.find((s) => s.includes("Available tools"));
-    expect(toolsHint).toContain("- Shell: Execute commands");
+    // With tools present the executor sends the shared bridge prompt (plain
+    // text, not the JSON instructions envelope), so the schema rides in query_str.
+    expect(capturedBody.query_str).toContain("[System instruction]");
+    expect(capturedBody.query_str).toContain("Shell");
+    expect(capturedBody.query_str).toContain("Execute commands");
   });
 
   it("returns 400 on missing messages", async () => {

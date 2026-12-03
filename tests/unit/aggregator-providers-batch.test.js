@@ -7,6 +7,7 @@ import REGISTRY from "../../open-sse/providers/registry/index.js";
 import { PROVIDERS } from "../../open-sse/providers/index.js";
 import { getExecutor } from "../../open-sse/executors/index.js";
 import { DefaultExecutor } from "../../open-sse/executors/default.js";
+import { getProviderIconSrc } from "../../src/shared/utils/providerIcon.js";
 
 /**
  * OpenAI-compatible aggregator providers. Each was verified by probing the
@@ -76,8 +77,8 @@ describe("Atria Dawn specifics", () => {
     expect(entry.display.name).toBe("Atria Dawn");
   });
 
-  it("pins the single documented preview model", () => {
-    expect(entry.models.map((m) => m.id)).toEqual(["Atria-Dawn-Preview"]);
+  it("pins the documented Atria-Dawn and preview models", () => {
+    expect(entry.models.map((m) => m.id)).toEqual(["Atria-Dawn", "Atria-Dawn-Preview"]);
   });
 });
 
@@ -85,11 +86,12 @@ describe("provider icons", () => {
   // This file lives in tests/unit/, so resolve icons against the repo root.
   const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-  it("ships a /public/providers/{id}.png for every provider in the batch", () => {
-    // getProviderIconSrc() resolves /providers/{id}.png and falls back to the
+  it("ships a /public/providers/v10/{id}.png for every provider in the batch", () => {
+    // getProviderIconSrc() resolves /providers/v10/{id}.png and falls back to the
     // textIcon tile when the file 404s, so a missing icon is silent in the UI.
     for (const p of BATCH.map((x) => x.id)) {
-      expect(existsSync(join(REPO_ROOT, "public", "providers", `${p}.png`))).toBe(true);
+      expect(getProviderIconSrc(p), p).toBe(`/providers/v10/${p}.png`);
+      expect(existsSync(join(REPO_ROOT, "public", "providers", "v10", `${p}.png`)), p).toBe(true);
     }
   });
 });

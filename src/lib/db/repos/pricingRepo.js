@@ -1,6 +1,7 @@
 import { getAdapter } from "../driver.js";
 import { parseJson, stringifyJson } from "../helpers/jsonCol.js";
 import { makeKv } from "../helpers/kvStore.js";
+import { canonicalProviderAlias } from "../../../../open-sse/providers/legacyIds.js";
 
 const pricingKv = makeKv("pricing");
 const CACHE_TTL_MS = 5000;
@@ -11,8 +12,17 @@ function invalidate() {
   cache = { value: null, expiresAt: 0 };
 }
 
+// Prices saved under a pre-rename provider alias are read back under the current
+// one; a price stored under the current alias wins. Stored keys are untouched.
 async function getUserPricing() {
-  return await pricingKv.getAll();
+  const all = await pricingKv.getAll();
+  const out = {};
+  for (const [key, models] of Object.entries(all)) {
+    const alias = canonicalProviderAlias(key);
+    if (alias === key) out[key] = { ...(out[key] || {}), ...(models || {}) };
+    else out[alias] = { ...(models || {}), ...(out[alias] || {}) };
+  }
+  return out;
 }
 
 export async function getPricing() {

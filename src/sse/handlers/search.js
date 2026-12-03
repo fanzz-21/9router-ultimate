@@ -1,3 +1,4 @@
+import { getKeyAccessContext, enforceKeyAccessProvider } from "../services/keyAccess.js";
 import {
   getProviderCredentials,
   markAccountUnavailable,
@@ -94,6 +95,23 @@ async function _handleSearch(request) {
     });
   }
 
+  const keyAccessDenied = await enforceKeyAccessProvider(await getKeyAccessContext(request), providerInput, comboModels);
+  if (keyAccessDenied) return keyAccessDenied;
+  if (comboModels) {
+    const comboStrategies = settings.comboStrategies || {};
+    const comboStrategy = comboStrategies[providerInput]?.fallbackStrategy || settings.comboStrategy || "fallback";
+    const comboStickyLimit = settings.comboStickyRoundRobinLimit;
+    log.info("SEARCH", `Combo "${providerInput}" with ${comboModels.length} providers (strategy: ${comboStrategy}, sticky: ${comboStickyLimit})`);
+    return handleComboChat({
+      body,
+      models: comboModels,
+      handleSingleModel: (b, m) => handleSingleProviderSearch(b, m, request, apiKey, settings),
+      log,
+      comboName: providerInput,
+      comboStrategy,
+      comboStickyLimit
+    });
+  }
   return handleSingleProviderSearch(body, providerInput, request, apiKey, settings);
 }
 
@@ -156,7 +174,7 @@ async function handleSingleProviderSearch(body, providerInput, request, apiKey, 
   let lastStatus = null;
 
   // Credential fallback: some search providers reuse the API key of a related
-  // chat provider (e.g. ollama-search reuses the `ollama` chat key, zai-search
+  // chat provider (e.g. ollamasearch reuses the `ollama` chat key, zai-search
   // reuses the `glm` chat key). When the search provider has no own connection,
   // fall back to the linked provider's credentials.
   const fallbackProviderId = resolvedProvider.credentialFallback;
