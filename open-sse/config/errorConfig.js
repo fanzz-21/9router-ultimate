@@ -41,6 +41,12 @@ export const TRANSIENT_COOLDOWN_MS = 30 * 1000;
 // Hard cap for provider-reported rate limit cooldown (e.g. codex resets_at can be 5-6h)
 export const MAX_RATE_LIMIT_COOLDOWN_MS = 30 * 60 * 1000;
 
+// A zero-balance (insufficient funds) account cannot recover in a couple of
+// minutes - a deposit has to happen upstream. Retrying it every 2 minutes just
+// burns the fallback budget on a dead account, so quarantine it for a full hour
+// and let it self-heal back into rotation once the deposit window has passed.
+export const INSUFFICIENT_BALANCE_COOLDOWN_MS = 60 * 60 * 1000;
+
 /**
  * Fallback-loop budgets: how long the account loop in chat.js may keep
  * rotating before it hands the last error back. The session-rotation fix for
@@ -79,6 +85,17 @@ export const ERROR_RULES = [
   { text: "no credentials",           cooldownMs: COOLDOWN.long },
   { text: "request not allowed",      cooldownMs: COOLDOWN.short },
   { text: "improperly formed request", cooldownMs: COOLDOWN.long },
+
+  // Zero-balance account (gonkarouter 403 body
+  // {"error":{"code":"insufficient_balance","message":"balance is zero, please deposit first"}}).
+  // Match BOTH the stable error-code token and the human message, case-insensitive.
+  // Kept to these exact tokens so a normal quota-exceeded 403 ("insufficient_quota" /
+  // "You exceeded your current quota") does NOT match and keeps its { status: 403 }
+  // 2-minute cooldown. "insufficient_balance" does not substring-collide with
+  // "insufficient_quota". Must precede the status rules (text rules win).
+  { text: "insufficient_balance",     cooldownMs: INSUFFICIENT_BALANCE_COOLDOWN_MS },
+  { text: "balance is zero",          cooldownMs: INSUFFICIENT_BALANCE_COOLDOWN_MS },
+
   { text: "rate limit",               backoff: true },
   { text: "too many requests",        backoff: true },
   { text: "quota exceeded",           backoff: true },
